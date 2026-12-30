@@ -1,4 +1,4 @@
-module pcakinator
+module github.com/AkashV31/pc-akinator
 
 go 1.27.5
 

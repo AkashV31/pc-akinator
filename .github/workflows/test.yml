@@ -14,24 +14,28 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go vet .
-      - run: go test -v .
+      - run: go vet ./...
+      - run: go test ./...
       - name: Build
         if: runner.os != 'macOS'
         shell: bash
-        run: ./build.sh
+        run: scripts/build.sh
       - name: Build the Mac app
         if: runner.os == 'macOS'
-        run: macos/build.sh
+        run: scripts/build-mac.sh
       - name: Open the Mac app and take a picture
         if: runner.os == 'macOS'
-        run: macos/try.sh
+        run: scripts/try-mac.sh
+      - name: Open the Windows app and take a picture
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: scripts/try-windows.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -60,4 +64,4 @@ jobs:
           mkdir files
           cp built/ubuntu-latest/PC-Akinator.exe built/ubuntu-latest/pc-akinator-linux built/macos-latest/PC-Akinator-mac.zip files/
           (cd files && sha256sum * > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" files/* --title "PC Akinator ${GITHUB_REF_NAME#v}" --notes-file release-notes.md
+          gh release create "$GITHUB_REF_NAME" files/* --title "PC Akinator ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md
