@@ -1,0 +1,94 @@
+// PC Akinator shows what AI and development projects have downloaded, which
+// project each download belongs to, and removes what is no longer needed.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+var version = "2.7.0"
+
+func main() {
+	harden()
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "--version":
+			fmt.Println("PC Akinator", version)
+			return
+		case "--scan": // text mode, for a Linux server without a screen
+			if !allowedToRun() {
+				os.Exit(1)
+			}
+			cli(os.Args[2:])
+			return
+		case "--help", "-h":
+			fmt.Println("pc-akinator                          open the window\npc-akinator --scan [--json] [folder]  print a report instead")
+			return
+		}
+	}
+	if !allowedToRun() {
+		os.Exit(1)
+	}
+	if !onlyOne() {
+		return
+	}
+	store := openStore()
+	srv, url, err := startServer(store)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "PC Akinator could not start:", err)
+		os.Exit(1)
+	}
+	showWindow(srv, url)
+}
+
+func cli(args []string) {
+	asJSON := false
+	var roots []string
+	for _, a := range args {
+		if a == "--json" {
+			asJSON = true
+		} else if strings.HasPrefix(a, "-") {
+			fmt.Fprintln(os.Stderr, "Unknown option:", a)
+			os.Exit(2)
+		} else if p, err := filepath.Abs(a); err != nil || !isDir(p) {
+			fmt.Fprintln(os.Stderr, "This is not a folder on this computer:", a)
+			os.Exit(2)
+		} else {
+			roots = append(roots, p)
+		}
+	}
+	if len(roots) == 0 {
+		roots = []string{homeDir()}
+	}
+	res := fullScan(newScanner(func(Progress) {}), roots)
+	if asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", " ")
+		enc.Encode(res)
+		return
+	}
+	var sum int64
+	for _, it := range res.Items {
+		sum += it.Size
+		where := it.ProjectName
+		if where == "" {
+			where = "shared"
+		}
+		fmt.Printf("%10s  %-18s %-22s %s\n", human(it.Size), it.App, where, it.Path)
+	}
+	fmt.Printf("%10s  total\n", human(sum))
+}
+
+func human(n int64) string {
+	f, u := float64(n), 0
+	units := []string{"B", "KB", "MB", "GB", "TB"}
+	for f >= 1024 && u < len(units)-1 {
+		f /= 1024
+		u++
+	}
+	return fmt.Sprintf("%.1f %s", f, units[u])
+}
