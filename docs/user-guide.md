@@ -1,0 +1,112 @@
+# User guide
+
+## The first scan
+
+The first scan starts by itself and can take a few minutes. It looks in your home folder for projects, and in the places that AI tools and development apps use. It only reads.
+
+Projects on another drive are found once you add their folder: choose **Folders** at the bottom left, open the folder, and choose **Add this folder**.
+
+On a Mac, macOS asks before it lets the app look in the Desktop, Documents and Downloads folders. Folders you refuse are left out.
+
+## Bubbles
+
+The area of a bubble is the space it takes. Very small ones are drawn a little larger, so that you can click them.
+
+- Click a bubble to open it: first the app, then what it stores, then its folders and files.
+- Go back with the path at the top, **Back**, or Esc.
+- The buttons at the top group the bubbles by app, project, type or date added.
+- The panel on the right explains what is selected: what it is for, which project uses it, and how to get it back if you remove it.
+- Click a folder path to open it in File Explorer, Finder or your file manager.
+
+![One project and what it holds](images/project.png)
+
+## Insights
+
+**What's new** compares the last scan with an earlier one. Green is new, orange grew. If the last scan is about a day old, opening the app starts another. When 1 GB or more was added, a line above the bubbles says so.
+
+![New downloads](images/whats-new.png)
+
+**Forgotten** lists projects you haven't edited for one month to a year, and shared models that only those projects mention. **Tick what can be rebuilt** ticks packages, environments and build output. Your code stays.
+
+**Duplicates** finds the same thing stored more than once:
+
+- Model and data files are compared byte by byte before you can tick one, and one copy always stays.
+- A package can't be removed from one environment alone, so for packages you see which projects have it.
+
+**Over time** draws the total at each scan and lists the apps that grew most.
+
+![Total at each scan](images/over-time.png)
+
+## Docker
+
+Start Docker first. Each container is a bubble inside the bubble of its project. Click one to see its image, volumes and own files, and to delete it. The other tabs show images, volumes and the build cache.
+
+![Containers by project](images/docker.png)
+
+Docker deletes permanently. A volume can hold a database, so the app never deletes one unless you choose it.
+
+On Windows and macOS, Docker keeps everything in one disk file, which may not shrink right after you delete something.
+
+## Clean up
+
+Click bubbles to tick them, here or on any other page. Then press **Remove** at the bottom.
+
+- **Easy to get back** means a tool rebuilds or downloads it again.
+- **Check first** means you may not get it back, such as your own models and old chats.
+- **View only** can't be removed here, because deleting it by hand would break an app.
+
+You choose between the Recycle Bin or Trash, which is the default, and deleting for good. Space is only free once the Recycle Bin or Trash is emptied. Ollama models are always deleted for good, by Ollama itself.
+
+![Choosing what to remove](images/clean-up.png)
+
+## Search
+
+Press Ctrl+K, or Cmd+K on a Mac, on any page. Search finds projects, packages, models, containers and folders. Without a search word, the page lists everything.
+
+![Search results](images/search.png)
+
+## History
+
+Everything you removed is listed with how to get it back. For a Python environment, the exact list of packages is kept as well.
+
+## Colors
+
+**Colors**, at the bottom left, has four palettes and a light and a dark setting.
+
+![The dark setting](images/dark.png)
+
+## Without a window
+
+```
+pc-akinator-linux --scan [folder]
+pc-akinator-linux --scan --json [folder]
+```
+
+prints a report, for example on a server.
+
+## Questions
+
+**Does removing `node_modules` or an environment break my project?**
+It stops running until you install the packages again. The panel shows the command.
+
+**Why does a model say that no project mentions it?**
+Its name doesn't appear in the code that was found. A name that is put together while the program runs is missed, so check before you remove it.
+
+**A folder is missing.**
+Add it under Folders. If you moved a download folder with a setting such as `HF_HOME` on a Mac, start the app from the terminal, because apps opened from Finder don't see such settings.
+
+**Are iCloud and OneDrive files counted?**
+Only those stored on your computer. Files that are only online are skipped and never downloaded.
+
+**Can it open twice?**
+No. Starting it again brings back the window that is already open.
+
+**Where does the app keep its own data?**
+
+| System | Folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\PC-Akinator` |
+| macOS | `~/Library/Application Support/PC-Akinator` |
+| Linux | `~/.local/share/pc-akinator` |
+
+To remove PC Akinator, delete the program and this folder.

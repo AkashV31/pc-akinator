@@ -57,11 +57,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: built
-      - name: Publish the release
+      - name: Prepare the release as a draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir files
           cp built/ubuntu-latest/PC-Akinator.exe built/ubuntu-latest/pc-akinator-linux built/macos-latest/PC-Akinator-mac.zip files/
           (cd files && sha256sum * > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" files/* --title "PC Akinator ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md
+          for os in windows macos; do # for a last look before publishing
+            for f in built/$os-latest/try/*.png; do cp "$f" "files/check-$os-$(basename "$f")"; done
+          done
+          gh release create "$GITHUB_REF_NAME" files/* --draft --title "PC Akinator ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md
