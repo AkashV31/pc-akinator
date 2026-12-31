@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -122,6 +123,7 @@ func (s *Server) scan(w http.ResponseWriter, r *http.Request) {
 			s.mu.Lock()
 			s.running = nil
 			s.mu.Unlock()
+			debug.FreeOSMemory() // a scan needs far more than the open window
 		}()
 	}
 	send(w, map[string]bool{"ok": true})

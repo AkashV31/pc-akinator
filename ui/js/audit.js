@@ -14,7 +14,7 @@ const isBad = f => f.problems.some(p => p.malware);
 function flagged() {
   if (!S.audit) return [];
   return by(S.audit.findings.filter(f => byId(f.item)), f => f.kind + '|' + f.name + '|' + f.version).map(([k, x]) => ({k, name: x[0].name, version: x[0].version, kind: x[0].kind, problems: x[0].problems, x, bad: isBad(x[0]), worst: Math.min(...x[0].problems.map(p => rank(p.level)))}))
-    .sort((a, b) => b.bad - a.bad || a.worst - b.worst || b.problems.length - a.problems.length || a.name.localeCompare(b.name));
+    .sort((a, b) => b.bad - a.bad || a.worst - b.worst || b.problems.length - a.problems.length || byName(a.name, b.name));
 }
 function auditCard() {
   const a = S.audit, l = flagged(), bad = l.filter(f => f.bad), rest = l.filter(f => !f.bad);

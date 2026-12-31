@@ -35,7 +35,7 @@ Files that end in `_windows.go`, `_darwin.go` or `_linux.go` are only built for 
 1. **Known places** (`caches.go`, `models.go`, `installed.go`, `apps.go`). Package caches, model folders and the data of each app in `applist.go`. Large hidden folders that no rule knows are added too.
 2. **Projects** (`projects.go`). Walks through the chosen folders. A folder with `.git`, `package.json`, `requirements.txt` or similar is a project. Environments, `node_modules`, build output and model files inside belong to it.
 3. **Links** (`scan.go`, `links.go`). Reads source files to see which shared models they mention, and works out which project an AI chat or editor folder is about.
-4. **Sizes** (`size.go`). Measures everything in parallel. Links are never followed, and nothing is counted twice. On macOS and Linux a file can have several names; it counts for the oldest item that has it.
+4. **Sizes** (`size.go`). Measures everything in parallel. Linux and macOS have a fast way to read a folder (`folder_*.go` in `system`). Links are never followed, and nothing is counted twice. On macOS and Linux a file can have several names; it counts for the oldest item that has it.
 5. **Duplicates** (`duplicates.go`). Packages are matched by name and version from 5 MB. Model files are matched from 20 MB by size and samples, and compared in full later, when you open them in the app.
 6. **Docker** (`internal/docker`). Asks Docker for its containers, images and volumes, and links them to projects. The window asks for this after the scan, because Docker can take minutes to add up its sizes.
 

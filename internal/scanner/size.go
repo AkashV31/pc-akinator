@@ -1,7 +1,6 @@
 package scanner
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -12,25 +11,69 @@ import (
 )
 
 // sizer measures folders in parallel. Links are never followed, so nothing
-// outside a folder is counted, and on Linux a hard-linked file counts once.
+// outside a folder is counted. A file with several names counts once, for the
+// first tally that is settled.
 type sizer struct {
 	sem     chan struct{}
-	seen    sync.Map
+	mu      sync.Mutex
+	seen    map[system.Inode]bool
 	skipped atomic.Int64
 	bytes   atomic.Int64
 	stop    func() bool
 }
 
 func NewSizer(stop func() bool) *sizer {
-	return &sizer{sem: make(chan struct{}, runtime.NumCPU()*2), stop: stop}
+	return &sizer{sem: make(chan struct{}, runtime.NumCPU()*2), seen: map[system.Inode]bool{}, stop: stop}
 }
 
+// tally adds up files. Those with several names wait in links until settle.
 type tally struct {
-	size, files atomic.Int64
-	shared      atomic.Int64 // counted for something else already, through another name of the same file
-	top         atomic.Int64 // size of the biggest file
 	mu          sync.Mutex
+	size, files int64
+	shared      int64 // counted for something else already, through another name of the same file
+	top         int64 // size of the biggest file
 	biggest     string
+	links       []system.File
+}
+
+func (t *tally) add(dir, name string, f system.File) {
+	if f.Size > t.top {
+		t.top, t.biggest = f.Size, filepath.Join(dir, name)
+	}
+	if f.Linked {
+		t.links = append(t.links, f)
+		return
+	}
+	t.size += f.Size
+	t.files++
+}
+
+func (t *tally) join(o *tally) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.size += o.size
+	t.files += o.files
+	t.links = append(t.links, o.links...)
+	if o.top > t.top {
+		t.top, t.biggest = o.top, o.biggest
+	}
+}
+
+func (s *sizer) settle(t *tally) *tally {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, f := range t.links {
+		if s.seen[f.Node] {
+			t.shared += f.Size
+			continue
+		}
+		s.seen[f.Node] = true
+		t.size += f.Size
+		t.files++
+		s.bytes.Add(f.Size)
+	}
+	t.links = nil
+	return t
 }
 
 // skips are paths to leave out. in holds the folders they are in, so that most
@@ -80,10 +123,11 @@ func (s *sizer) spread(wg *sync.WaitGroup, fn func()) {
 }
 
 func (s *sizer) Measure(path string, skip map[string]bool) (int64, int64) {
-	t := s.measure(path, toSkip(skip))
-	return t.size.Load(), t.files.Load()
+	t := s.settle(s.measure(path, toSkip(skip)))
+	return t.size, t.files
 }
 
+// measure adds up a folder or a file. The result still has to be settled.
 func (s *sizer) measure(path string, skip skips) *tally {
 	t := &tally{}
 	fi, err := os.Lstat(path)
@@ -91,7 +135,10 @@ func (s *sizer) measure(path string, skip skips) *tally {
 		return t
 	}
 	if !fi.IsDir() {
-		s.file(filepath.Dir(path), fi, t)
+		if f, ok := system.FileOf(fi); ok {
+			t.add(filepath.Dir(path), fi.Name(), f)
+			s.bytes.Add(t.size)
+		}
 		return t
 	}
 	var wg sync.WaitGroup
@@ -100,106 +147,97 @@ func (s *sizer) measure(path string, skip skips) *tally {
 	return t
 }
 
-func (s *sizer) file(dir string, fi fs.FileInfo, t *tally) {
-	if fi.Mode()&(fs.ModeSymlink|fs.ModeDevice|fs.ModeNamedPipe|fs.ModeSocket) != 0 || system.CloudOnly(fi) {
-		return
-	}
-	size := system.DiskSize(fi)
-	if size > t.top.Load() {
-		t.mu.Lock()
-		if size > t.top.Load() {
-			t.top.Store(size)
-			t.biggest = filepath.Join(dir, fi.Name())
-		}
-		t.mu.Unlock()
-	}
-	if key, ok := system.HardlinkKey(fi); ok {
-		if _, dup := s.seen.LoadOrStore(key, true); dup {
-			t.shared.Add(size)
-			return
-		}
-	}
-	t.size.Add(size)
-	t.files.Add(1)
-	s.bytes.Add(size)
-}
-
 func (s *sizer) dir(path string, t *tally, wg *sync.WaitGroup, skip skips) {
 	if s.stop() {
 		return
 	}
-	ents, err := os.ReadDir(path)
+	var dirs []string
+	var own tally
+	left := skip.inside(path)
+	err := system.Folder(path, func(name string, dir bool, f system.File) {
+		if left != nil && left(name) {
+			return
+		}
+		if dir {
+			dirs = append(dirs, name)
+		} else {
+			own.add(path, name, f)
+		}
+	})
 	if err != nil {
 		s.skipped.Add(1)
 	}
-	left := skip.inside(path)
-	for _, e := range ents {
-		if left != nil && left(e.Name()) {
-			continue
-		}
-		if e.IsDir() {
-			sub := filepath.Join(path, e.Name())
-			s.spread(wg, func() { s.dir(sub, t, wg, skip) })
-		} else if fi, err := e.Info(); err == nil {
-			s.file(path, fi, t)
-		}
+	t.join(&own)
+	s.bytes.Add(own.size)
+	for _, name := range dirs {
+		s.spread(wg, func() { s.dir(filepath.Join(path, name), t, wg, skip) })
 	}
 }
 
-// branch is a measured folder that remembers the sizes of what is inside, a
-// few levels down.
+// branch is a measured folder that remembers what is inside, a few levels
+// down. The sizes are there once it is settled.
 type branch struct {
-	name        string
-	dir         bool
-	size, files int64
-	shared      int64
-	kids        []*branch
+	name  string
+	dir   bool
+	tally *tally // the files that are in none of the kids
+	kids  []*branch
+
+	size, files, shared int64
 }
 
 func (s *sizer) tree(path string, skip skips, depth int) *branch {
-	b := &branch{name: filepath.Base(path), dir: true}
+	b := &branch{name: filepath.Base(path), dir: true, tally: &tally{}}
 	if s.stop() {
 		return b
 	}
-	ents, err := os.ReadDir(path)
-	if err != nil {
-		s.skipped.Add(1)
-	}
 	var dirs []string
 	left := skip.inside(path)
-	for _, e := range ents {
-		if left != nil && left(e.Name()) {
-			continue
+	err := system.Folder(path, func(name string, dir bool, f system.File) {
+		if left != nil && left(name) {
+			return
 		}
-		if e.IsDir() {
-			dirs = append(dirs, filepath.Join(path, e.Name()))
-		} else if fi, err := e.Info(); err == nil {
-			var t tally
-			s.file(path, fi, &t)
-			b.size += t.size.Load()
-			b.files += t.files.Load()
-			b.shared += t.shared.Load()
-			if n := t.size.Load(); n > shownPart {
-				b.kids = append(b.kids, &branch{name: e.Name(), size: n})
-			}
+		if dir {
+			dirs = append(dirs, filepath.Join(path, name))
+			return
 		}
+		t := b.tally
+		if f.Size > shownPart {
+			t = &tally{}
+			b.kids = append(b.kids, &branch{name: name, tally: t})
+		}
+		t.add(path, name, f)
+		if !f.Linked {
+			s.bytes.Add(f.Size)
+		}
+	})
+	if err != nil {
+		s.skipped.Add(1)
 	}
 	subs := make([]*branch, len(dirs))
 	s.each(len(dirs), func(i int) {
 		if depth > 1 {
 			subs[i] = s.tree(dirs[i], skip, depth-1)
-			return
+		} else {
+			subs[i] = &branch{name: filepath.Base(dirs[i]), dir: true, tally: s.measure(dirs[i], skip)}
 		}
-		t := s.measure(dirs[i], skip)
-		subs[i] = &branch{name: filepath.Base(dirs[i]), dir: true, size: t.size.Load(), files: t.files.Load(), shared: t.shared.Load()}
 	})
-	for _, k := range subs {
+	b.kids = append(b.kids, subs...)
+	return b
+}
+
+// settleTree adds up a branch and leaves out kids that are too small to show.
+func (s *sizer) settleTree(b *branch) {
+	t := s.settle(b.tally)
+	b.size, b.files, b.shared = t.size, t.files, t.shared
+	var shown []*branch
+	for _, k := range b.kids {
+		s.settleTree(k)
 		b.size += k.size
 		b.files += k.files
 		b.shared += k.shared
 		if k.size > shownPart {
-			b.kids = append(b.kids, k)
+			shown = append(shown, k)
 		}
 	}
-	return b
+	b.kids = shown
 }

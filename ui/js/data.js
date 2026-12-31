@@ -19,7 +19,7 @@ function few(l, k) {
 // Hundreds of small ones go into bubbles by name, so that each is a few clicks away.
 function shelves(l, k) {
   if (l.length <= 60) return few(l, k);
-  const sorted = [...l].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true})), each = Math.max(30, Math.ceil(l.length / 30)), out = [];
+  const sorted = [...l].sort((a, b) => byName(a.name, b.name)), each = Math.max(30, Math.ceil(l.length / 30)), out = [];
   for (let i = 0; i < sorted.length; i += each) {
     const part = sorted.slice(i, i + each).sort((a, b) => b.size - a.size), id = k + i;
     out.push({k: id, name: sorted[i].name + ' to ' + sorted[Math.min(i + each, sorted.length) - 1].name, size: total(part), cat: 'none', kids: few(part, id)});

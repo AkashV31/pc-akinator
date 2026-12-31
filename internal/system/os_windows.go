@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func HardlinkKey(fs.FileInfo) (any, bool) { return nil, false }
+func hardlink(fs.FileInfo) (Inode, bool) { return Inode{}, false }
 
 // LinkCount is how many names a file has. Copies made with hard links share their space.
 func LinkCount(path string) uint32 {

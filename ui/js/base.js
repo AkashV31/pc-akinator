@@ -27,6 +27,7 @@ function h(tag, props, ...kids) {
   return el;
 }
 const bytes = n => { let u = 0; while (n >= 1000 && u < 4) { n /= 1024; u++; } return (u && n < 10 ? n.toFixed(1) : Math.round(n)) + '\u00a0' + ['B', 'KB', 'MB', 'GB', 'TB'][u]; };
+const byName = new Intl.Collator(undefined, {numeric: true}).compare; // far faster than localeCompare for long lists
 const total = a => a.reduce((s, x) => s + x.size, 0);
 const many = (n, one, more) => n + ' ' + (n === 1 ? one : more || one + 's');
 function ago(t) {
