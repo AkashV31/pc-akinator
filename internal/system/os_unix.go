@@ -11,14 +11,12 @@ import (
 	"syscall"
 )
 
-type inode struct{ dev, ino uint64 }
-
-func HardlinkKey(fi fs.FileInfo) (any, bool) {
+func hardlink(fi fs.FileInfo) (Inode, bool) {
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	if !ok || st.Nlink < 2 {
-		return nil, false
+		return Inode{}, false
 	}
-	return inode{uint64(st.Dev), uint64(st.Ino)}, true
+	return Inode{uint64(st.Dev), uint64(st.Ino)}, true
 }
 
 // LinkCount is how many names a file has. Copies made with hard links share their space.
@@ -32,10 +30,17 @@ func LinkCount(path string) uint64 {
 
 // DiskSize uses allocated blocks when that is smaller, so sparse files are honest.
 func DiskSize(fi fs.FileInfo) int64 {
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok && st.Blocks > 0 && int64(st.Blocks)*512 < fi.Size() {
-		return int64(st.Blocks) * 512
+	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+		return onDisk(fi.Size(), int64(st.Blocks))
 	}
 	return fi.Size()
+}
+
+func onDisk(size, blocks int64) int64 {
+	if blocks > 0 && blocks*512 < size {
+		return blocks * 512
+	}
+	return size
 }
 
 func Drives() []string { return nil }

@@ -45,7 +45,7 @@ func TestNpmVersions(t *testing.T) {
 	os.Chtimes(filepath.Join(dir, ".package-lock.json"), hour, hour)
 	os.Chtimes(filepath.Join(dir, "b"), hour.Add(time.Hour), hour.Add(time.Hour)) // changed after npm wrote its list
 	it := &model.Item{Path: dir, Inside: dir, Category: model.CatNode}
-	New(func(Progress) {}).weigh(it)
+	New(func(Progress) {}).weigh(it)()
 	if len(it.Packages) != 2 || it.Packages[0].Version != "1.0.0" || it.Packages[1].Version != "2.0.0" {
 		t.Errorf("%+v", it.Packages)
 	}
@@ -61,7 +61,9 @@ func TestTreeAgreesWithMeasure(t *testing.T) {
 	never := func() bool { return false }
 	skip := map[string]bool{system.Key(filepath.Join(dir, "left")): true}
 	size, files := NewSizer(never).Measure(dir, skip)
-	b := NewSizer(never).tree(dir, toSkip(skip), 3)
+	z := NewSizer(never)
+	b := z.tree(dir, toSkip(skip), 3)
+	z.settleTree(b)
 	if size != b.size || files != b.files || files != 4 || len(b.kids) != 2 {
 		t.Errorf("%d bytes in %d files, and as a tree %d in %d, %d parts", size, files, b.size, b.files, len(b.kids))
 	}

@@ -39,7 +39,7 @@ function libTable(l, pick, sel, third) {
 }
 const envName = i => i.projectName && i.projectName !== i.name ? i.projectName + ' ' + i.name : i.name;
 const status = s => !s ? [] : [failed(s) && h('span.tag.bad', {}, many(s.problems.length, 'security problem')), s.best && h('span.tag.warn', {}, s.best + ' available'), !failed(s) && !s.best && h('span.tag' + (s.unknown ? '' : '.good'), {}, s.unknown ? 'Not listed online' : 'Up to date')];
-const ordered = (l, rank) => l.sort((a, b) => (rank ? rank(a) - rank(b) : 0) || (libSort === 'name' ? a.name.localeCompare(b.name) : b.size - a.size));
+const ordered = (l, rank) => l.sort((a, b) => (rank ? rank(a) - rank(b) : 0) || (libSort === 'name' ? byName(a.name, b.name) : b.size - a.size));
 
 // Every library in every environment, one row for each name.
 let known = {};

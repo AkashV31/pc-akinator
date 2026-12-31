@@ -146,13 +146,12 @@ func (s *Scanner) Run(roots []string) *model.Scan {
 		return a.Added.Before(b.Added) || a.Added.Equal(b.Added) && a.Path < b.Path
 	})
 
-	// Measure several items at once; the shared semaphore limits disk load.
-	// Where files can have several names, one item after the other: each is
-	// measured in parallel inside.
-	atOnce := 1
-	if runtime.GOOS == "windows" {
-		atOnce = 4
-	}
+	// Measure several items at once, and settle them in order, because that
+	// decides which item has a file with several names.
+	atOnce := max(4, runtime.NumCPU())
+	settle := make([]func(), len(s.items))
+	settled := 0
+	var turn sync.Mutex
 	var next atomic.Int64
 	var wg sync.WaitGroup
 	for range atOnce {
@@ -167,7 +166,15 @@ func (s *Scanner) Run(roots []string) *model.Scan {
 				s.mu.Lock()
 				s.tell(fmt.Sprintf("Measuring %d of %d", n+1, len(s.items)), s.items[n].Name)
 				s.mu.Unlock()
-				s.weigh(s.items[n])
+				done := s.weigh(s.items[n])
+				turn.Lock()
+				settle[n] = done
+				for settled < len(settle) && settle[settled] != nil {
+					settle[settled]()
+					settle[settled] = nil
+					settled++
+				}
+				turn.Unlock()
 			}
 		}()
 	}
@@ -293,7 +300,7 @@ func Refresh(it *model.Item) model.Item {
 		fresh.Inside = SitePackages(it.Path)
 	}
 	fresh.Shared = 0
-	New(func(Progress) {}).weigh(&fresh)
+	New(func(Progress) {}).weigh(&fresh)()
 	fresh.Shared = min(it.Shared, fresh.Size) // seen alone, every file looks like its own
 	fresh.Size -= fresh.Shared
 	return fresh
@@ -311,14 +318,15 @@ func added(it *model.Item) time.Time {
 	return time.Time{}
 }
 
-func (s *Scanner) weigh(it *model.Item) {
+// weigh measures an item. The function it returns fills in the sizes.
+func (s *Scanner) weigh(it *model.Item) func() {
 	fi, err := os.Lstat(it.Path)
 	if err != nil {
-		return
+		return func() {}
 	}
 	it.Dir = fi.IsDir()
 	if it.Via == model.ViaOllama {
-		return // sizes come from the manifest
+		return func() {} // sizes come from the manifest
 	}
 	skip := map[string]bool{}
 	for _, d := range it.Skip {
@@ -326,19 +334,27 @@ func (s *Scanner) weigh(it *model.Item) {
 	}
 	if it.Category == model.CatApps && fi.IsDir() {
 		b := s.size.tree(it.Path, toSkip(skip), 4)
-		it.Size, it.Files, it.Shared = b.size, b.files, b.shared
-		it.Parts = breakdown(b, "", b.size, 0)
-		return
+		return func() {
+			s.size.settleTree(b)
+			it.Size, it.Files, it.Shared = b.size, b.files, b.shared
+			it.Parts = breakdown(b, "", b.size, 0)
+		}
 	}
 	if it.Inside != "" {
 		skip[system.Key(it.Inside)] = true
 	}
+	outer := &tally{}
 	if it.Inside != it.Path {
-		t := s.size.measure(it.Path, toSkip(skip))
-		it.Size, it.Files, it.Shared = t.size.Load(), t.files.Load(), t.shared.Load()
+		outer = s.size.measure(it.Path, toSkip(skip))
+	}
+	count := func(t *tally) {
+		s.size.settle(t)
+		it.Size += t.size
+		it.Files += t.files
+		it.Shared += t.shared
 	}
 	if it.Inside == "" {
-		return
+		return func() { count(outer) }
 	}
 	ents, _ := os.ReadDir(it.Inside)
 	node := it.Category == model.CatNode
@@ -382,24 +398,24 @@ func (s *Scanner) weigh(it *model.Item) {
 			p.pkg.Version = npmVersion(p.dir)
 		}
 	})
-	sums := map[string]int64{}
-	for _, p := range parts {
-		n := p.t.size.Load()
-		it.Size += n
-		it.Files += p.t.files.Load()
-		it.Shared += p.t.shared.Load()
-		if p.sum != "" {
-			sums[p.sum] += n
-		}
-		if p.pkg != nil {
-			p.pkg.Size, p.pkg.Dir = n, p.dir
-			if rel, err := filepath.Rel(p.dir, p.t.biggest); err == nil && p.t.biggest != "" {
-				p.pkg.Largest = rel
+	return func() {
+		count(outer)
+		sums := map[string]int64{}
+		for _, p := range parts {
+			count(p.t)
+			if p.sum != "" {
+				sums[p.sum] += p.t.size
 			}
-			it.Packages = append(it.Packages, *p.pkg)
+			if p.pkg != nil {
+				p.pkg.Size, p.pkg.Dir = p.t.size, p.dir
+				if rel, err := filepath.Rel(p.dir, p.t.biggest); err == nil && p.t.biggest != "" {
+					p.pkg.Largest = rel
+				}
+				it.Packages = append(it.Packages, *p.pkg)
+			}
 		}
+		it.Parts = biggest(sums)
 	}
-	it.Parts = biggest(sums)
 }
 
 const shownPart = 1 << 20 // smaller parts of an item are not listed
