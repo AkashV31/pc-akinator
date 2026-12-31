@@ -51,6 +51,11 @@ func TestCompare(t *testing.T) {
 	step("and back again", present, "", item("/p/a2/.venv", "a2", 1500*mb), item("/p/b/.venv", "b", 1050*mb), model1)
 	step("removed", present, "", item("/p/b/.venv", "b", 1050*mb), model1)
 	step("downloaded again", present, "a2 grew by 1.6 GB: .venv 1.6 GB", item("/p/a2/.venv", "a2", 1600*mb), item("/p/b/.venv", "b", 1050*mb), model1)
+	shares := item("/p/c/.venv", "c", 0)
+	shares.Shared = 1500 * mb
+	step("shares the files of another", present, "", item("/p/a2/.venv", "a2", 1600*mb), item("/p/b/.venv", "b", 1050*mb), model1, shares)
+	alone := item("/p/c/.venv", "c", 1500*mb)
+	step("the other one is gone", present, "", item("/p/a2/.venv", "a2", 100*mb), item("/p/b/.venv", "b", 1050*mb), model1, alone)
 	step("cleared", present, "", item("/p/a2/.venv", "a2", 100*mb), item("/p/b/.venv", "b", 1050*mb), model1)
 	step("and filled again", present, "a2 grew by 1.2 GB: .venv 1.2 GB", item("/p/a2/.venv", "a2", 1300*mb), item("/p/b/.venv", "b", 1050*mb), model1)
 }

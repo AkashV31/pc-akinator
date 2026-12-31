@@ -11,13 +11,13 @@ const LEVELS = ['critical', 'high', 'moderate', 'low'];
 const rank = l => { const n = LEVELS.indexOf(l); return n < 0 ? 2.5 : n; };
 const isBad = f => f.problems.some(p => p.malware);
 // What was found, one entry for each version of a library: harmful first, then the most serious.
-function found() {
+function flagged() {
   if (!S.audit) return [];
   return by(S.audit.findings.filter(f => byId(f.item)), f => f.kind + '|' + f.name + '|' + f.version).map(([k, x]) => ({k, name: x[0].name, version: x[0].version, kind: x[0].kind, problems: x[0].problems, x, bad: isBad(x[0]), worst: Math.min(...x[0].problems.map(p => rank(p.level)))}))
     .sort((a, b) => b.bad - a.bad || a.worst - b.worst || b.problems.length - a.problems.length || a.name.localeCompare(b.name));
 }
 function auditCard() {
-  const a = S.audit, l = found(), bad = l.filter(f => f.bad), rest = l.filter(f => !f.bad);
+  const a = S.audit, l = flagged(), bad = l.filter(f => f.bad), rest = l.filter(f => !f.bad);
   const line = f => h('li', {}, h('button', {'data-k': 'f' + f.k, onclick: () => findingBox(f)}, h('i.dot.' + (f.bad ? 'go' : 'care')), h('span', {}, h('b', {}, f.name), h('small', {}, `${f.version}, ${many(f.x.length, 'copy', 'copies')}`)), h('small', {}, f.bad ? 'Harmful' : f.worst in LEVELS ? sentence(LEVELS[f.worst]) : many(f.problems.length, 'problem'))));
   return [h('h2.group', {}, 'Security check'),
     h('button.wide' + (a ? '' : '.primary'), {'data-k': 'audit', disabled: auditing, onclick: runAudit}, auditing ? 'Checking…' : a ? 'Check everything again' : 'Check everything'),

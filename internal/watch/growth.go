@@ -16,6 +16,7 @@ type Mark struct {
 	Path string `json:"path"`
 	Size int64  `json:"size"`
 	From int64  `json:"from"` // growth is counted from this size
+	Full int64  `json:"full"` // with the files it shares with older items
 }
 
 // News is one message: a project or an app that grew.
@@ -64,6 +65,11 @@ func compare(old map[string]Mark, items []*model.Item, projects []*model.Project
 				}
 			}
 		}
+		full := it.Size + it.Shared
+		if m.Path != "" && it.Size > m.Size && full <= m.Full+m.Full/50 {
+			m.From += it.Size - m.Size // another item is gone, and its shared files count here now
+		}
+		m.Full = full
 		m.Name, m.Path, m.Size, m.From = it.Name, it.Path, it.Size, min(m.From, it.Size)
 		next[it.ID] = m
 		if it.Size == m.From {

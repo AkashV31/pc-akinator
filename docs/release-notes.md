@@ -3,6 +3,9 @@
 - **Security check:** on the Libraries page, **Check everything** looks up every Python and Node.js package it found, also those brought along by others. It shows the versions that are known to be harmful or to have security problems, where they are, and what to do.
 - **Watch for big downloads:** turn it on with **Watch** at the bottom left. A small icon stays next to the clock and tells you when a project or app has grown by 1 GB, or the size you choose. It is off until you turn it on.
 
+- **Shared files:** when tools such as uv give several projects the same files, sizes now stay the same from scan to scan, and every project stays in the list (macOS and Linux).
+- **Many small items** are grouped by name, so each one is a few clicks away.
+
 The [user guide](https://github.com/AkashV31/pc-akinator/blob/main/docs/user-guide.md) explains both.
 
 | System | File |

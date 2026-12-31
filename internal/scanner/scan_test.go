@@ -1,6 +1,7 @@
 package scanner
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AkashV31/pc-akinator/internal/model"
 	"github.com/AkashV31/pc-akinator/internal/system"
@@ -168,6 +170,42 @@ func TestSizesAddUp(t *testing.T) {
 	}
 	if want == 0 || sum != want {
 		t.Errorf("the items add up to %d, the files to %d", sum, want)
+	}
+}
+
+// Tools such as uv give each environment another name for the same files. The
+// oldest item has the size, in every scan, and the others stay in the list.
+func TestSharedFilesStayPut(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("not detected there")
+	}
+	h := testhome.New(t)
+	for i, n := range []string{"z", "a", "m"} {
+		venv := filepath.Join(h, "Dev", n, ".venv")
+		cfg := testhome.Write(t, "home = x", venv, "pyvenv.cfg")
+		file := filepath.Join(venv, "lib", "python3.12", "site-packages", "torch", "x.so")
+		if i == 0 {
+			testhome.Put(t, 7*testhome.MB, file)
+		} else {
+			os.MkdirAll(filepath.Dir(file), 0o755)
+			if err := os.Link(filepath.Join(h, "Dev", "z", ".venv", "lib", "python3.12", "site-packages", "torch", "x.so"), file); err != nil {
+				t.Fatal(err)
+			}
+		}
+		when := time.Now().Add(time.Duration(i-10) * time.Hour)
+		os.Chtimes(cfg, when, when)
+		time.Sleep(20 * time.Millisecond) // macOS goes by when it was made
+	}
+	for range 5 {
+		got := map[string]string{}
+		for _, it := range scanHome(h).Items {
+			if it.Category == model.CatEnvs {
+				got[it.ProjectName] = fmt.Sprint(it.Size>>20, it.Shared>>20)
+			}
+		}
+		if got["z"] != "7 0" || got["a"] != "0 7" || got["m"] != "0 7" {
+			t.Fatal(got)
+		}
 	}
 }
 

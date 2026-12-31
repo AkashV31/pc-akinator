@@ -136,10 +136,26 @@ func (s *Scanner) Run(roots []string) *model.Scan {
 
 	s.finishLinks()
 
+	// A file with several names counts for the oldest item that has it, so that
+	// sizes stay the same from scan to scan, and a new item gets only what it added.
+	for _, it := range s.items {
+		it.Added = added(it)
+	}
+	sort.Slice(s.items, func(i, j int) bool {
+		a, b := s.items[i], s.items[j]
+		return a.Added.Before(b.Added) || a.Added.Equal(b.Added) && a.Path < b.Path
+	})
+
 	// Measure several items at once; the shared semaphore limits disk load.
+	// Where files can have several names, one item after the other: each is
+	// measured in parallel inside.
+	atOnce := 1
+	if runtime.GOOS == "windows" {
+		atOnce = 4
+	}
 	var next atomic.Int64
 	var wg sync.WaitGroup
-	for i := 0; i < 4; i++ {
+	for range atOnce {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -159,7 +175,7 @@ func (s *Scanner) Run(roots []string) *model.Scan {
 
 	out := &model.Scan{Version: model.ScanVersion, Time: time.Now(), Took: time.Since(start).Seconds(), Roots: roots, Skipped: s.size.skipped.Load(), Items: []*model.Item{}, Projects: []*model.Project{}}
 	for _, it := range s.items {
-		if it.Size < max(it.Min, 1<<20) {
+		if it.Size+it.Shared < max(it.Min, 1<<20) {
 			continue
 		}
 		it.UsedBy = []string{}
@@ -276,8 +292,23 @@ func Refresh(it *model.Item) model.Item {
 	if it.Category == model.CatEnvs {
 		fresh.Inside = SitePackages(it.Path)
 	}
+	fresh.Shared = 0
 	New(func(Progress) {}).weigh(&fresh)
+	fresh.Shared = min(it.Shared, fresh.Size) // seen alone, every file looks like its own
+	fresh.Size -= fresh.Shared
 	return fresh
+}
+
+func added(it *model.Item) time.Time {
+	if it.Marker != "" {
+		if m, err := os.Lstat(filepath.Join(it.Path, it.Marker)); err == nil {
+			return system.Created(m)
+		}
+	}
+	if fi, err := os.Lstat(it.Path); err == nil {
+		return system.Created(fi)
+	}
+	return time.Time{}
 }
 
 func (s *Scanner) weigh(it *model.Item) {
@@ -285,13 +316,7 @@ func (s *Scanner) weigh(it *model.Item) {
 	if err != nil {
 		return
 	}
-	it.Added = system.Created(fi)
 	it.Dir = fi.IsDir()
-	if it.Marker != "" {
-		if m, err := os.Lstat(filepath.Join(it.Path, it.Marker)); err == nil {
-			it.Added = system.Created(m)
-		}
-	}
 	if it.Via == model.ViaOllama {
 		return // sizes come from the manifest
 	}
@@ -301,7 +326,7 @@ func (s *Scanner) weigh(it *model.Item) {
 	}
 	if it.Category == model.CatApps && fi.IsDir() {
 		b := s.size.tree(it.Path, toSkip(skip), 4)
-		it.Size, it.Files = b.size, b.files
+		it.Size, it.Files, it.Shared = b.size, b.files, b.shared
 		it.Parts = breakdown(b, "", b.size, 0)
 		return
 	}
@@ -309,7 +334,8 @@ func (s *Scanner) weigh(it *model.Item) {
 		skip[system.Key(it.Inside)] = true
 	}
 	if it.Inside != it.Path {
-		it.Size, it.Files = s.size.Measure(it.Path, skip)
+		t := s.size.measure(it.Path, toSkip(skip))
+		it.Size, it.Files, it.Shared = t.size.Load(), t.files.Load(), t.shared.Load()
 	}
 	if it.Inside == "" {
 		return
@@ -361,6 +387,7 @@ func (s *Scanner) weigh(it *model.Item) {
 		n := p.t.size.Load()
 		it.Size += n
 		it.Files += p.t.files.Load()
+		it.Shared += p.t.shared.Load()
 		if p.sum != "" {
 			sums[p.sum] += n
 		}

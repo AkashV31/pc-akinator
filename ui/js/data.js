@@ -14,7 +14,17 @@ const node = (k, name, kids, more) => ({k, name, kids: few(kids.sort((a, b) => b
 // Keeps a view readable: bubbles too small to see go into one that can be opened.
 function few(l, k) {
   const least = l.length ? Math.min(total(l) * .0035, l[0].size / 20) : 0, keep = l.filter((n, i) => i < 34 && n.size >= least), rest = l.slice(keep.length);
-  return rest.length < 3 ? l : [...keep, {k: k + '…', name: many(rest.length, 'smaller', 'smaller'), size: total(rest), cat: 'none', kids: few(rest, k + '…')}];
+  return rest.length < 3 ? l : [...keep, {k: k + '…', name: many(rest.length, 'smaller', 'smaller'), size: total(rest), cat: 'none', kids: shelves(rest, k + '…')}];
+}
+// Hundreds of small ones go into bubbles by name, so that each is a few clicks away.
+function shelves(l, k) {
+  if (l.length <= 60) return few(l, k);
+  const sorted = [...l].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true})), each = Math.max(30, Math.ceil(l.length / 30)), out = [];
+  for (let i = 0; i < sorted.length; i += each) {
+    const part = sorted.slice(i, i + each).sort((a, b) => b.size - a.size), id = k + i;
+    out.push({k: id, name: sorted[i].name + ' to ' + sorted[Math.min(i + each, sorted.length) - 1].name, size: total(part), cat: 'none', kids: few(part, id)});
+  }
+  return out.sort((a, b) => b.size - a.size);
 }
 const leaf = (it, name) => ({k: it.id, name: name || it.name, size: it.size, cat: it.category, it, from: it, rel: ''});
 const plain = n => /^(Everything else|The program itself)$/.test(n);

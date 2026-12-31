@@ -74,6 +74,7 @@ type Item struct {
 	Safety      string    `json:"safety"`
 	Size        int64     `json:"size"`
 	Files       int64     `json:"files"`
+	Shared      int64     `json:"shared"` // also part of an older item, so not in size and not freed by a removal
 	Dir         bool      `json:"dir"`
 	Added       time.Time `json:"added"`
 	Project     string    `json:"project"` // path of the project it lives in
@@ -107,7 +108,7 @@ type Project struct {
 }
 
 // ScanVersion goes up when saved scans lack something the window needs.
-const ScanVersion = 3
+const ScanVersion = 4
 
 type Scan struct {
 	Version  int        `json:"version"`
