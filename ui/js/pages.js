@@ -33,7 +33,7 @@ const pages = {
   },
 
   docker() {
-    const again = h('button', {disabled: dockerBusy, onclick: refreshDocker}, dockerBusy ? 'Checking…' : 'Check again');
+    const again = h('button', {disabled: dockerBusy, onclick: () => refreshDocker()}, dockerBusy ? 'Checking…' : 'Check again');
     const files = items().some(i => i.app === 'Docker') && h('button', {onclick: () => { map.by = 'app'; map.path = ['app:Docker']; map.sel = null; go('map'); }}, 'Docker\'s files on disk');
     if (!running()) return h('.stage.one', {}, talk(docker && docker.error ? 'Docker could not be read' : 'Docker is asleep', docker && docker.error || 'Start Docker Desktop and wait until it is ready. Then check again to see your containers as bubbles.', h('.row', {}, again, files)));
     const d = docker, box = c => ({k: c.id, name: c.name, size: c.total, cat: c.state === 'running' ? 'live' : 'stopped', box: c, tip: c.state === 'running' ? 'Running' : 'Stopped'});
@@ -41,7 +41,7 @@ const pages = {
     let nodes, flat, keys, note;
     if (dockTab === 'containers') {
       flat = d.containers.map(box); keys = [['live', 'Running'], ['stopped', 'Stopped']];
-      nodes = by(flat, n => n.box.project || '').map(([p, l]) => ({k: 'p' + p, name: p || 'No project found', size: total(l), nest: l, tone: 'pro', project: p, folder: l[0].box.folder}));
+      nodes = by(flat, n => n.box.project || '').map(([p, l]) => ({k: 'p' + p, name: p || 'No project found', size: total(l), nest: [...l].sort((a, b) => b.size - a.size).slice(0, 30), all: l, tone: 'pro', project: p, folder: l[0].box.folder}));
       note = n => n.box.project ? 'Project: ' + n.box.project : 'No project found';
     } else if (dockTab === 'images') { nodes = flat = d.images.map(img); note = n => n.img.projects.length ? 'Project: ' + n.img.projects.join(', ') : ''; }
     else if (dockTab === 'volumes') { nodes = flat = d.volumes.map(vol); note = n => n.vol.projects.length ? 'Project: ' + n.vol.projects.join(', ') : ''; }
@@ -51,11 +51,11 @@ const pages = {
     const used = (l, what) => h('p', {}, l.length ? `Used by ${l.join(', ')}. Delete ${l.length > 1 ? 'those containers' : 'that container'} first.` : `No container uses this ${what}.`);
     const del = (jobs, off) => h('button.danger.wide', {disabled: off, onclick: () => dockerDelete(jobs)}, 'Delete…');
     return stage([h('.crumbs', {}, h('button', {onclick: () => { map.by = 'app'; map.path = []; map.sel = null; go('map'); }}, 'All apps'), h('b', {}, 'Docker')), seg('Show', {containers: 'Containers', images: 'Images', volumes: 'Volumes', cache: 'Build cache'}, dockTab, k => { dockTab = k; dockSel = null; render(); })],
-      nodes.some(n => n.size > 0) ? bubbles(nodes, {key: 'docker' + dockTab, pick, selected: n => n.k === dockSel}) : talk('Nothing here', 'Docker has none on this computer.'), legend(keys),
+      nodes.some(n => n.size > 0) ? bubbles(few2([...nodes].sort((a, b) => b.size - a.size), dockSel), {key: 'docker' + dockTab, pick, selected: n => n.k === dockSel}) : talk('Nothing here', 'Docker has none on this computer.'), legend(keys),
       panel(sel && h('button.back', {onclick: () => { dockSel = null; render(); }}, icon('left'), 'Back'),
         !sel && dockCard(d), h('.title', {}, sel && h('h1', {}, sel.name), h('p.soft', {}, sel ? bytes(sel.size) : {containers: 'Containers, largest first. The outer bubble is the project.', images: 'Images are what containers start from. They can be downloaded or built again.', volumes: 'Volumes hold databases and other saved data.', cache: 'Saved build steps'}[dockTab])),
-        !sel ? [listed(flat, pick, note), (S.windows || S.mac) && h('p.soft', {}, 'Docker keeps all this in one disk file, which may not shrink right away after you delete.'), h('.row', {}, again, files)]
-          : sel.box ? boxPanel(sel.box) : sel.nest ? [listed(sel.nest, pick), sel.nest[0].box.how && h('p.soft', {}, sel.nest[0].box.how), projectOf(sel.folder) && h('button.wide', {onclick: () => show2(sel.folder)}, 'Open this project')]
+        !sel ? [listed([...flat].sort((a, b) => b.size - a.size), pick, note, 500), (S.windows || S.mac) && h('p.soft', {}, 'Docker keeps all this in one disk file, which may not shrink right away after you delete.'), h('.row', {}, again, files)]
+          : sel.box ? boxPanel(sel.box) : sel.nest ? [listed(sel.all, pick, null, 500), sel.nest[0].box.how && h('p.soft', {}, sel.nest[0].box.how), projectOf(sel.folder) && h('button.wide', {onclick: () => show2(sel.folder)}, 'Open this project')]
           : sel.img ? [used(sel.img.usedBy, 'image'), sel.img.shared > 0 && h('p.soft', {}, bytes(sel.img.shared) + ' is shared with other images'), del([imageJob(sel.img)], sel.img.usedBy.length > 0)]
           : sel.vol ? [h('.note', {}, 'There is no other copy of what is in a volume.'), used(sel.vol.usedBy, 'volume'), del([volumeJob(sel.vol)], sel.vol.usedBy.length > 0)]
           : [h('p', {}, 'Makes the next build faster. It fills up again as you build.'), del([{kind: 'cache', id: '', name: 'Build cache', size: d.cacheFree, on: true}], !d.cacheFree)]));
@@ -77,14 +77,14 @@ const pages = {
     const q = query.toLowerCase();
     let l = items().filter(i => (!cat || i.category === cat) && (!easyOnly || i.safety === 'easy') && (!q || [i.name, i.path, i.source, i.app, i.projectName].join(' ').toLowerCase().includes(q)));
     if (sort === 'new') l = [...l].sort((a, b) => new Date(b.added) - new Date(a.added));
-    const more = q.length > 1 ? found(q) : [];
-    return h('.page', {id: 'page'}, h('.title', {}, h('h1', {}, q ? 'Search' : 'Everything as a list'), h('p.soft', {}, l.length || !more.length ? many(l.length, 'item') + ', ' + bytes(total(l)) : 'No separate items, but it was found here:')),
-      h('.tools', {}, h('input', {type: 'search', 'data-k': 'q', 'aria-label': 'Search', placeholder: 'Search projects, packages, models, containers and folders', value: query, oninput: e => { query = e.target.value; render(); }}),
+    const also = q.length > 1 ? found(q) : [];
+    return h('.page', {id: 'page'}, h('.title', {}, h('h1', {}, q ? 'Search' : 'Everything as a list'), h('p.soft', {}, l.length || !also.length ? many(l.length, 'item') + ', ' + bytes(total(l)) : 'No separate items, but it was found here:')),
+      h('.tools', {}, h('input', {type: 'search', 'data-k': 'q', 'aria-label': 'Search', placeholder: 'Search projects, packages, models, containers and folders', value: query, oninput: e => { query = e.target.value; rows = ROWS; soon(); }}),
         h('select', {'aria-label': 'Type', onchange: e => { cat = e.target.value; render(); }}, h('option', {value: ''}, 'All types'), Object.entries(CATS).map(([k, v]) => h('option', {value: k, selected: k === cat}, v))),
         h('select', {'aria-label': 'Order', onchange: e => { sort = e.target.value; render(); }}, h('option', {value: 'size'}, 'Largest first'), h('option', {value: 'new', selected: sort === 'new'}, 'Newest first')),
         h('label', {}, h('input', {type: 'checkbox', checked: easyOnly, onchange: e => { easyOnly = e.target.checked; render(); }}), 'Easy to get back')),
-      more.map(([t, x]) => [h('h2.group', {}, t), hits(x)]), more.length > 0 && l.length > 0 && h('h2.group', {}, 'Items'),
-      (l.length > 0 || !more.length) && h('.box', {}, l.length ? l.slice(0, 400).map(i => row(i)) : talk('Nothing matches', 'Try a shorter word or another type.')));
+      also.map(([t, x]) => [h('h2.group', {}, t), hits(x)]), also.length > 0 && l.length > 0 && h('h2.group', {}, 'Items'),
+      (l.length > 0 || !also.length) && h('.box', {}, l.length ? [l.slice(0, rows).map(i => row(i)), more(l.length)] : talk('Nothing matches', 'Try a shorter word or another type.')));
   },
   history() {
     const l = S.removals || [];

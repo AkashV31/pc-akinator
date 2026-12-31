@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/AkashV31/pc-akinator/internal/scanner"
@@ -16,10 +17,11 @@ import (
 	"github.com/AkashV31/pc-akinator/internal/window"
 )
 
-var version = "2.8.0"
+var version = "2.8.1"
 
 func main() {
 	system.Harden()
+	runtime.GOMAXPROCS(max(1, runtime.NumCPU()*3/4)) // leave some of the processor for the window during a scan
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "--version":

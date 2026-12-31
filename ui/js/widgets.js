@@ -51,13 +51,17 @@ function row(it, opt = {}) {
       it.parts.length > 0 && h('.bars', {}, it.parts.map(p => h('', {}, h('span', {title: p.name}, p.name), thin(p.size, max), h('span.num', {}, bytes(p.size))))),
       pathLink(it.path, {id: it.id}), h('p.soft', {}, 'Added ' + ago(it.added))));
 }
+// Long lists start short, because drawing hundreds of rows takes a while.
+const ROWS = 120;
+let rows = ROWS;
+const more = n => n > rows && h('button.more-rows', {'data-k': 'more', onclick: () => { rows += 400; render(); }}, `Show more (${n - rows})`);
 function toggle(k) { open.has(k) ? open.delete(k) : open.add(k); render(); }
 
 const panel = (...kids) => h('aside.panel', {id: 'panel', 'aria-label': 'Details'}, kids);
-function listed(l, pick, note) {
+function listed(l, pick, note, most = 60) {
   const max = Math.max(...l.map(n => n.size));
   const share = n => { const i = h('i.dot.' + (n.tone || n.cat)); i.style.width = Math.max(1.5, 100 * n.size / max) + '%'; return h('span.share', {}, i); };
-  return h('ul.names', {}, l.slice(0, 60).map(n => h('li', {}, h('button', {'data-k': 'l' + n.k, 'aria-current': n.sel ? 'true' : null, onclick: () => pick(n)}, h('i.dot.' + (n.tone || n.cat)), h('span', {}, h('b', {}, n.name), note && note(n) && h('small', {}, note(n))), h('span.num', {}, bytes(n.size)), l.length > 1 && share(n)))));
+  return h('ul.names', {}, l.slice(0, most).map(n => h('li', {}, h('button', {'data-k': 'l' + n.k, 'aria-current': n.sel ? 'true' : null, onclick: () => pick(n)}, h('i.dot.' + (n.tone || n.cat)), h('span', {}, h('b', {}, n.name), note && note(n) && h('small', {}, note(n))), h('span.num', {}, bytes(n.size)), l.length > 1 && share(n)))));
 }
 const show2 = path => { map.by = 'project'; map.path = ['pro:' + path]; map.sel = null; go('map'); };
 function itemPanel(it) {

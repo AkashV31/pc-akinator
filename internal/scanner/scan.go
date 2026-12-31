@@ -2,8 +2,9 @@
 package scanner
 
 import (
-	"bytes"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -43,10 +44,12 @@ type Scanner struct {
 	texts    chan textFile
 	uses     map[string]map[string]bool // item path -> project paths
 	named    []*model.Item
+	finder   *finder
 }
 
 type textFile struct {
 	path string
+	size int64
 	proj *model.Project
 }
 
@@ -67,6 +70,7 @@ func New(report func(Progress)) *Scanner {
 	return s
 }
 
+// tell needs mu held once several goroutines are at work.
 func (s *Scanner) tell(phase, current string) {
 	if now := time.Now(); now.Sub(s.last) > 120*time.Millisecond {
 		s.last = now
@@ -75,6 +79,8 @@ func (s *Scanner) tell(phase, current string) {
 }
 
 func (s *Scanner) add(it *model.Item, p *model.Project) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.known[system.Key(it.Path)] {
 		return
 	}
@@ -103,18 +109,26 @@ func (s *Scanner) Run(roots []string) *model.Scan {
 		}
 	}
 
+	s.finder = newFinder(s.named)
 	var readers sync.WaitGroup
-	for i := 0; i < runtime.NumCPU(); i++ {
+	many := runtime.NumCPU()
+	if runtime.GOOS == "windows" {
+		many *= 2 // a virus scanner looks at each file that is opened, which is mostly waiting
+	}
+	for i := 0; i < many; i++ {
 		readers.Add(1)
 		go func() {
 			defer readers.Done()
+			var buf []byte
 			for t := range s.texts {
-				s.search(t)
+				buf = s.search(t, buf)
 			}
 		}()
 	}
 	for _, r := range roots {
-		s.walk(filepath.Clean(r), nil, 0)
+		var walkers sync.WaitGroup
+		s.walk(filepath.Clean(r), nil, 0, &walkers)
+		walkers.Wait()
 	}
 	close(s.texts)
 	readers.Wait()
@@ -157,7 +171,10 @@ func (s *Scanner) Run(roots []string) *model.Scan {
 		}
 		out.Items = append(out.Items, it)
 	}
-	sort.Slice(out.Items, func(i, j int) bool { return out.Items[i].Size > out.Items[j].Size })
+	sort.Slice(out.Items, func(i, j int) bool {
+		a, b := out.Items[i], out.Items[j]
+		return a.Size > b.Size || a.Size == b.Size && a.Path < b.Path
+	})
 	s.last = time.Time{}
 	s.tell("Looking for duplicates", "")
 	out.Dups = s.duplicates(out.Items)
@@ -198,6 +215,14 @@ func (s *Scanner) linkEncoded(it *model.Item) {
 // finishLinks names the program behind each item, connects chat folders to
 // projects, and stops a folder from counting items listed separately inside it.
 func (s *Scanner) finishLinks() {
+	at := map[string]*model.Item{}
+	for _, it := range s.items {
+		at[system.Key(it.Path)] = it
+	}
+	projects := map[string]*model.Project{}
+	for path, p := range s.projects {
+		projects[system.Key(path)] = p
+	}
 	for _, it := range s.items {
 		if it.App == "" {
 			it.App, it.AI = programFor(it)
@@ -205,11 +230,12 @@ func (s *Scanner) finishLinks() {
 		if it.Encoded != "" {
 			s.linkEncoded(it)
 		} else if it.Project != "" && it.ProjectName == "" {
-			for path, p := range s.projects {
-				if system.Within(path, it.Project) && len(path) > len(it.ProjectName) {
+			above(system.Key(it.Project), func(dir string) bool {
+				if p := projects[dir]; p != nil {
 					it.ProjectName = p.Name
 				}
-			}
+				return it.ProjectName == ""
+			})
 			if it.ProjectName == "" {
 				it.ProjectName = filepath.Base(it.Project)
 			}
@@ -217,11 +243,25 @@ func (s *Scanner) finishLinks() {
 		if it.App == "Ollama" && it.Via == model.ViaFiles {
 			it.Skip = append(it.Skip, filepath.Join(it.Path, "models")) // counted from the manifests
 		}
-		for _, other := range s.items {
-			if other != it && system.Within(it.Path, other.Path) {
-				it.Skip = append(it.Skip, other.Path)
-			}
+		if key := system.Key(it.Path); filepath.Dir(key) != key {
+			above(filepath.Dir(key), func(dir string) bool {
+				if outer := at[dir]; outer != nil {
+					outer.Skip = append(outer.Skip, it.Path)
+				}
+				return true
+			})
 		}
+	}
+}
+
+// above calls fn with a folder and every folder that holds it, until fn says stop.
+func above(dir string, fn func(string) bool) {
+	for fn(dir) {
+		up := filepath.Dir(dir)
+		if up == dir {
+			return
+		}
+		dir = up
 	}
 }
 
@@ -257,8 +297,9 @@ func (s *Scanner) weigh(it *model.Item) {
 		skip[system.Key(d)] = true
 	}
 	if it.Category == model.CatApps && fi.IsDir() {
-		it.Size, it.Files = s.size.Measure(it.Path, skip)
-		it.Parts = s.breakdown(it.Path, "", it.Size, skip, 0)
+		b := s.size.tree(it.Path, toSkip(skip), 4)
+		it.Size, it.Files = b.size, b.files
+		it.Parts = breakdown(b, "", b.size, 0)
 		return
 	}
 	if it.Inside != "" {
@@ -270,117 +311,126 @@ func (s *Scanner) weigh(it *model.Item) {
 	if it.Inside == "" {
 		return
 	}
-	sums := map[string]int64{}
 	ents, _ := os.ReadDir(it.Inside)
-	if it.Category != model.CatNode {
+	node := it.Category == model.CatNode
+	var versions func(name string, fi fs.DirEntry) string
+	if node {
+		versions = npmVersions(it.Inside)
+	} else {
 		it.Packages = pythonPackages(it.Inside)
 	}
+	type part struct {
+		dir, sum string // sum is the name it is counted under
+		pkg      *model.Package
+		t        *tally
+	}
+	var parts []*part
 	for _, e := range ents {
 		dir := filepath.Join(it.Inside, e.Name())
-		if it.Category == model.CatNode && e.IsDir() && strings.HasPrefix(e.Name(), "@") { // a folder of packages from one publisher
-			for _, d := range system.Subdirs(dir) {
-				n, f := s.size.Measure(d, nil)
-				it.Size += n
-				it.Files += f
-				sums[e.Name()] += n
-				it.Packages = append(it.Packages, model.Package{Name: e.Name() + "/" + filepath.Base(d), Version: npmVersion(d), Size: n, Dir: d})
+		if node && e.IsDir() && strings.HasPrefix(e.Name(), "@") { // a folder of packages from one publisher
+			inner, _ := os.ReadDir(dir)
+			for _, d := range inner {
+				if d.IsDir() {
+					name := e.Name() + "/" + d.Name()
+					parts = append(parts, &part{dir: filepath.Join(dir, d.Name()), sum: e.Name(), pkg: &model.Package{Name: name, Version: versions(name, d)}})
+				}
 			}
 			continue
 		}
-		n, f := s.size.Measure(dir, nil)
-		if it.Category == model.CatNode && e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
-			it.Packages = append(it.Packages, model.Package{Name: e.Name(), Version: npmVersion(dir), Size: n, Dir: dir})
+		p := &part{dir: dir, sum: strings.TrimSuffix(e.Name(), ".libs")}
+		if strings.HasSuffix(p.sum, ".dist-info") || strings.HasPrefix(p.sum, ".") || p.sum == "__pycache__" {
+			p.sum = ""
 		}
+		if node && e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+			p.pkg = &model.Package{Name: e.Name(), Version: versions(e.Name(), e)}
+		}
+		parts = append(parts, p)
+	}
+	s.size.each(len(parts), func(i int) {
+		p := parts[i]
+		p.t = s.size.measure(p.dir, skips{})
+		if p.pkg != nil && p.pkg.Version == "" {
+			p.pkg.Version = npmVersion(p.dir)
+		}
+	})
+	sums := map[string]int64{}
+	for _, p := range parts {
+		n := p.t.size.Load()
 		it.Size += n
-		it.Files += f
-		name := strings.TrimSuffix(e.Name(), ".libs")
-		if strings.HasSuffix(name, ".dist-info") || strings.HasPrefix(name, ".") || name == "__pycache__" {
-			continue
+		it.Files += p.t.files.Load()
+		if p.sum != "" {
+			sums[p.sum] += n
 		}
-		sums[name] += n
+		if p.pkg != nil {
+			p.pkg.Size, p.pkg.Dir = n, p.dir
+			if rel, err := filepath.Rel(p.dir, p.t.biggest); err == nil && p.t.biggest != "" {
+				p.pkg.Largest = rel
+			}
+			it.Packages = append(it.Packages, *p.pkg)
+		}
 	}
 	it.Parts = biggest(sums)
 }
 
+const shownPart = 1 << 20 // smaller parts of an item are not listed
+
 func biggest(sums map[string]int64) []model.Part {
 	parts := []model.Part{}
 	for n, sz := range sums {
-		if sz > 1<<20 {
+		if sz > shownPart {
 			parts = append(parts, model.Part{Name: n, Size: sz})
 		}
 	}
-	sort.Slice(parts, func(i, j int) bool { return parts[i].Size > parts[j].Size })
+	sort.Slice(parts, func(i, j int) bool {
+		return parts[i].Size > parts[j].Size || parts[i].Size == parts[j].Size && parts[i].Name < parts[j].Name
+	})
 	return parts[:min(len(parts), 12)]
 }
 
 // breakdown lists the biggest things inside an app's folder. A folder that
 // holds most of the space is opened up, because its name alone explains little.
-func (s *Scanner) breakdown(dir, prefix string, size int64, skip map[string]bool, depth int) []model.Part {
-	fresh := NewSizer(s.StopFlag.Load) // its own totals, so nothing is counted twice
+func breakdown(b *branch, prefix string, size int64, depth int) []model.Part {
 	sums := map[string]int64{}
-	ents, _ := os.ReadDir(dir)
-	for _, e := range ents {
-		p := filepath.Join(dir, e.Name())
-		if skip[system.Key(p)] {
-			continue
-		}
-		n, _ := fresh.Measure(p, skip)
-		if e.IsDir() && depth < 3 && n > size/2 && n > 200<<20 {
-			for _, part := range s.breakdown(p, prefix+e.Name()+"/", n, skip, depth+1) {
+	for _, k := range b.kids {
+		n := k.size
+		if k.dir && depth < 3 && n > size/2 && n > 200<<20 {
+			for _, part := range breakdown(k, prefix+k.name+"/", n, depth+1) {
 				sums[part.Name] = part.Size
 				n -= part.Size
 			}
 		}
-		sums[prefix+e.Name()] = n
+		sums[prefix+k.name] = n
 	}
 	return biggest(sums)
 }
 
-// search records which shared models a source file mentions.
-func (s *Scanner) search(t textFile) {
+// search records which shared models a source file mentions. It returns its
+// buffer, to use for the next file.
+func (s *Scanner) search(t textFile, buf []byte) []byte {
 	if len(s.named) == 0 || s.StopFlag.Load() {
-		return
+		return buf
 	}
-	body, err := os.ReadFile(t.path)
+	f, err := os.Open(t.path)
 	if err != nil {
-		return
+		return buf
 	}
-	for _, it := range s.named {
-		if it.Weak && !bytes.Contains(bytes.ToLower(body), []byte(strings.ToLower(it.Source))) {
-			continue
-		}
-		for _, n := range it.Needle {
-			if mentions(body, []byte(n)) {
-				s.mu.Lock()
-				if s.uses[it.Path] == nil {
-					s.uses[it.Path] = map[string]bool{}
-				}
-				s.uses[it.Path][t.proj.Path] = true
-				s.mu.Unlock()
-				break
-			}
-		}
+	defer f.Close()
+	if int64(cap(buf)) < t.size {
+		buf = make([]byte, t.size+t.size/2)
 	}
-}
-
-// mentions looks for a whole name, so "org/llama" does not match "org/llama-2".
-func mentions(body, name []byte) bool {
-	word := func(c byte) bool {
-		return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_' || c == '-'
+	n, err := io.ReadFull(f, buf[:t.size])
+	if err != nil && err != io.ErrUnexpectedEOF {
+		return buf
 	}
-	for from := 0; ; {
-		i := bytes.Index(body[from:], name)
-		if i < 0 {
-			return false
+	for it := range s.finder.in(buf[:n]) {
+		s.mu.Lock()
+		if s.uses[it.Path] == nil {
+			s.uses[it.Path] = map[string]bool{}
 		}
-		a, b := from+i, from+i+len(name)
-		before := a == 0 || !word(body[a-1])
-		after := b == len(body) || !word(body[b]) && !(body[b] == '.' && b+1 < len(body) && body[b+1] >= '0' && body[b+1] <= '9')
-		if before && after {
-			return true
-		}
-		from = a + 1
+		s.uses[it.Path][t.proj.Path] = true
+		s.mu.Unlock()
 	}
+	return buf
 }
 
 // Full reads the disk, then Docker, which needs the project list.

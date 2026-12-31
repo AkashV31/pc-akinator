@@ -12,6 +12,7 @@ import (
 
 	"github.com/AkashV31/pc-akinator/internal/model"
 	"github.com/AkashV31/pc-akinator/internal/scanner"
+	"github.com/AkashV31/pc-akinator/internal/storage"
 	"github.com/AkashV31/pc-akinator/internal/system"
 )
 
@@ -41,8 +42,49 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	if removals == nil {
 		removals = []*model.Removal{}
 	}
-	send(w, map[string]any{"rev": s.store.Rev, "scan": s.store.Scan, "roots": s.store.Roots, "snapshots": s.store.Snapshots, "removals": removals, "palette": s.store.Palette, "mode": s.store.Mode, "seen": s.store.Seen,
+	send(w, map[string]any{"rev": s.store.Rev, "scan": s.store.Scan, "roots": s.store.Roots, "snapshots": earlier(s.store.Snapshots), "removals": removals, "palette": s.store.Palette, "mode": s.store.Mode, "seen": s.store.Seen,
 		"disks": disks, "home": system.HomeDir(), "scanning": scanning, "windows": runtime.GOOS == "windows", "mac": runtime.GOOS == "darwin", "sep": string(filepath.Separator)})
+}
+
+// past is a snapshot as the window gets it.
+type past struct {
+	Time  time.Time        `json:"time"`
+	Roots []string         `json:"roots"`
+	Apps  map[string]int64 `json:"apps"`
+	Total int64            `json:"total"`
+	Sizes map[string]int64 `json:"sizes,omitempty"`
+}
+
+// earlier leaves out the size of every single item, except in the scans that
+// the window compares with: the one before, those of a week and a month ago,
+// and the first.
+func earlier(l []storage.Snapshot) []past {
+	out := make([]past, len(l))
+	first, week, month, before := -1, -1, -1, -1
+	for i, s := range l {
+		out[i] = past{Time: s.Time, Roots: s.Roots, Apps: s.Apps}
+		for _, n := range s.Sizes {
+			out[i].Total += n
+		}
+		if i == len(l)-1 || s.Roots == nil {
+			continue
+		}
+		if first < 0 {
+			first = i
+		}
+		if age := l[len(l)-1].Time.Sub(s.Time); age >= 30*24*time.Hour {
+			week, month = i, i
+		} else if age >= 7*24*time.Hour {
+			week = i
+		}
+		before = i
+	}
+	for _, i := range []int{first, week, month, before} {
+		if i >= 0 {
+			out[i].Sizes = l[i].Sizes
+		}
+	}
+	return out
 }
 
 func (s *Server) getProgress(w http.ResponseWriter, r *http.Request) {
@@ -64,7 +106,13 @@ func (s *Server) scan(w http.ResponseWriter, r *http.Request) {
 		roots := append([]string{}, s.store.Roots...)
 		s.store.Mu.Unlock()
 		go func() {
-			result := scanner.Full(sc, roots)
+			result := sc.Run(roots)
+			s.store.Mu.Lock()
+			if s.store.Scan != nil {
+				// Docker can take minutes to add up its sizes, so the window asks for it afterwards.
+				result.Docker = s.store.Scan.Docker
+			}
+			s.store.Mu.Unlock()
 			if !sc.StopFlag.Load() {
 				s.store.Finish(result)
 			}

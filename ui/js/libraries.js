@@ -34,40 +34,48 @@ function libRow(n, pick, on) {
 }
 function libTable(l, pick, sel, third) {
   if (!l.length) return h('.box', {}, talk('Nothing matches', 'Try a shorter word, or choose another project.'));
-  return h('.box.libs', {role: 'table', 'aria-label': 'Libraries'}, h('.lib.top', {role: 'row'}, ['Library', 'Version', third, 'Size'].map(t => h('span', {role: 'columnheader'}, t))), l.slice(0, 500).map(n => libRow(n, pick, n.k === sel)),
-    l.length > 500 && h('p.soft', {}, `The first 500 of ${l.length} are shown. Type a name above to find others.`));
+  return h('.box.libs', {role: 'table', 'aria-label': 'Libraries'}, h('.lib.top', {role: 'row'}, ['Library', 'Version', third, 'Size'].map(t => h('span', {role: 'columnheader'}, t))), l.slice(0, rows).map(n => libRow(n, pick, n.k === sel)),
+    more(l.length));
 }
 const envName = i => i.projectName && i.projectName !== i.name ? i.projectName + ' ' + i.name : i.name;
 const status = s => !s ? [] : [failed(s) && h('span.tag.bad', {}, many(s.problems.length, 'security problem')), s.best && h('span.tag.warn', {}, s.best + ' available'), !failed(s) && !s.best && h('span.tag' + (s.unknown ? '' : '.good'), {}, s.unknown ? 'Not listed online' : 'Up to date')];
 const ordered = (l, rank) => l.sort((a, b) => (rank ? rank(a) - rank(b) : 0) || (libSort === 'name' ? a.name.localeCompare(b.name) : b.size - a.size));
 
+// Every library in every environment, one row for each name.
+let known = {};
+function everyLib(l) {
+  if (known.scan === S.scan) return known.rows;
+  const all = l.flatMap(it => (it.packages || []).map(p => ({it, ...p, kind: it.category})));
+  known = {scan: S.scan, rows: by(all, p => p.kind + '|' + (p.kind === 'envs' ? p.name.toLowerCase().replace(/[-_.]+/g, '-') : p.name)).map(([k, x]) => {
+    const vs = [...new Set(x.map(p => p.version).filter(Boolean))], where = [...new Set(x.map(p => p.it.projectName || p.it.name))];
+    return {k, name: x[0].name, x, where, size: total(x), version: vs.length > 1 ? many(vs.length, 'version') : vs[0] || '', tags: where.slice(0, 2).join(', ') + (where.length > 2 ? ` and ${where.length - 2} more` : ''), note: x[0].kind === 'envs' ? 'Python' : 'Node.js'};
+  })};
+  return known.rows;
+}
 function librariesPage() {
   const l = items().filter(isEnv);
   if (!l.length) return h('.stage.one', {}, talk('No libraries yet', 'Python environments and node_modules folders in your projects show up here after a scan.'));
   if (!l.some(i => i.id === libEnv)) libEnv = '';
   const q = libQuery.toLowerCase(), hit = (...x) => !q || x.some(t => t && t.toLowerCase().includes(q));
   const tools = h('.tools', {}, h('select', {'aria-label': 'Project', 'data-k': 'libenv', onchange: e => openLibs(e.target.value)}, h('option', {value: ''}, 'All projects'), l.map(i => h('option', {value: i.id, selected: i.id === libEnv}, `${envName(i)} (${i.category === 'envs' ? 'Python' : 'Node.js'})`))),
-    h('input', {type: 'search', 'data-k': 'libq', 'aria-label': 'Filter libraries', placeholder: 'Filter by name', value: libQuery, oninput: e => { libQuery = e.target.value; render(); }}),
+    h('input', {type: 'search', 'data-k': 'libq', 'aria-label': 'Filter libraries', placeholder: 'Filter by name', value: libQuery, oninput: e => { libQuery = e.target.value; rows = ROWS; soon(); }}),
     h('select', {'aria-label': 'Order', 'data-k': 'libsort', onchange: e => { libSort = e.target.value; render(); }}, h('option', {value: 'size'}, 'Largest first'), h('option', {value: 'name', selected: libSort === 'name'}, 'By name')));
   const pick = n => { libSel = libSel === n.k ? null : n.k; render(); }, back = libSel && h('button.back', {onclick: () => { libSel = null; render(); }}, icon('left'), 'Back');
   const page = (table, ...side) => h('.stage.wideside', {}, h('.page', {id: 'page'}, h('.title', {}, h('h1', {}, 'Libraries')), tools, table), panel(side));
   if (!libEnv) {
-    const all = l.flatMap(it => (it.packages || []).map(p => ({it, ...p, kind: it.category}))), rows = by(all, p => p.kind + '|' + (p.kind === 'envs' ? p.name.toLowerCase().replace(/[-_.]+/g, '-') : p.name)).map(([k, x]) => {
-      const vs = [...new Set(x.map(p => p.version).filter(Boolean))], where = [...new Set(x.map(p => p.it.projectName || p.it.name))];
-      return {k, name: x[0].name, x, where, size: total(x), version: vs.length > 1 ? many(vs.length, 'version') : vs[0] || '', tags: where.slice(0, 2).join(', ') + (where.length > 2 ? ` and ${where.length - 2} more` : ''), note: x[0].kind === 'envs' ? 'Python' : 'Node.js'};
-    }), sel = rows.find(r => r.k === libSel);
-    return page(libTable(ordered(rows.filter(r => hit(r.name, ...r.where))), pick, libSel, 'Used in'), back, sel ? [head(sel.name, `${many(sel.x.length, 'copy', 'copies')}, ${bytes(sel.size)}`), h('p', {}, 'Choose a project to update it, or to pick another version.'), listed(sel.x.map(p => ({k: p.it.id, name: envName(p.it), size: p.size, tone: p.kind, v: p.version, lib: p.name})), n => openLibs(n.k, n.lib), n => n.v)]
-      : [head(many(rows.length, 'library', 'libraries'), 'in ' + many(l.length, 'environment')), h('p', {}, 'Choose a project to check for updates, install something, or go back to an older version.'), listed(l.map(i => ({k: i.id, name: envName(i), size: i.size, tone: i.category, n: (i.packages || []).length})), n => openLibs(n.k), n => many(n.n, 'library', 'libraries'))]);
+    const libs = everyLib(l), sel = libs.find(r => r.k === libSel);
+    return page(libTable(ordered(libs.filter(r => hit(r.name, ...r.where))), pick, libSel, 'Used in'), back, sel ? [head(sel.name, `${many(sel.x.length, 'copy', 'copies')}, ${bytes(sel.size)}`), h('p', {}, 'Choose a project to update it, or to pick another version.'), listed(sel.x.map(p => ({k: p.it.id, name: envName(p.it), size: p.size, tone: p.kind, v: p.version, lib: p.name})), n => openLibs(n.k, n.lib), n => n.v)]
+      : [head(many(libs.length, 'library', 'libraries'), 'in ' + many(l.length, 'environment')), h('p', {}, 'Choose a project to check for updates, install something, or go back to an older version.'), listed(l.map(i => ({k: i.id, name: envName(i), size: i.size, tone: i.category, n: (i.packages || []).length})), n => openLibs(n.k), n => many(n.n, 'library', 'libraries'))]);
   }
   const got = envs.get(libEnv);
   if (!got) readEnv(libEnv);
   if (!got || got.busy) return page(h('.box', {}, talk('Reading the libraries', '')), h('p', {}, 'One moment.'));
   if (got.error) return page(h('.box', {}, talk('This can\'t be opened', got.error)), h('p', {}, 'Scan again to refresh the list.'));
   const e = got.env, state = checked.get(libEnv), all = state && state.all;
-  const rows = e.packages.map(p => { const s = all && all.get(p.name); return {k: p.name, name: p.name, size: p.size, version: p.version, p, s, tags: status(s), note: !p.direct && p.neededBy.length ? 'Needed by ' + p.neededBy.slice(0, 2).join(', ') + (p.neededBy.length > 2 ? ` and ${p.neededBy.length - 2} more` : '') : p.summary}; });
-  const sel = rows.find(n => n.k === libSel);
-  return page(rows.length ? libTable(ordered(rows.filter(r => hit(r.name, r.p.summary)), all ? r => failed(r.s) ? 0 : r.s && r.s.best ? 1 : 2 : r => r.p.direct ? 0 : 1), pick, libSel, all ? 'Status' : '') : h('.box', {}, talk('Empty', 'This environment has no libraries yet.')),
-    back, sel ? onePack(e, sel) : wholeEnv(e, got, rows, state));
+  const libs = e.packages.map(p => { const s = all && all.get(p.name); return {k: p.name, name: p.name, size: p.size, version: p.version, p, s, tags: status(s), note: !p.direct && p.neededBy.length ? 'Needed by ' + p.neededBy.slice(0, 2).join(', ') + (p.neededBy.length > 2 ? ` and ${p.neededBy.length - 2} more` : '') : p.summary}; });
+  const sel = libs.find(n => n.k === libSel);
+  return page(libs.length ? libTable(ordered(libs.filter(r => hit(r.name, r.p.summary)), all ? r => failed(r.s) ? 0 : r.s && r.s.best ? 1 : 2 : r => r.p.direct ? 0 : 1), pick, libSel, all ? 'Status' : '') : h('.box', {}, talk('Empty', 'This environment has no libraries yet.')),
+    back, sel ? onePack(e, sel) : wholeEnv(e, got, libs, state));
 }
 
 function wholeEnv(e, got, nodes, state) {

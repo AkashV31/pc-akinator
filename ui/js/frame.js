@@ -1,7 +1,7 @@
 'use strict';
 // The sidebar, the bar with ticked items, and drawing the open page.
 
-function go(v) { view = v; $('tip').hidden = true; render(); const p = $('page'); if (p) p.scrollTop = 0; }
+function go(v) { view = v; rows = ROWS; $('tip').hidden = true; render(); const p = $('page'); if (p) p.scrollTop = 0; }
 const NAV = {map: 'Bubbles', insights: 'Insights', libraries: 'Libraries', docker: 'Docker', clean: 'Clean up', list: 'Search', history: 'History'};
 const svgIcon = k => svg('svg', {viewBox: '0 0 24 24', 'aria-hidden': 'true'}, k === 'map' ? [svg('circle', {cx: 9, cy: 10, r: 6}), svg('circle', {cx: 18, cy: 16, r: 3.5}), svg('circle', {cx: 18.5, cy: 6, r: 2})]
   : svg('path', {d: {docker: 'M2 12h20c0 5-4 8-10 8S2 17 2 12zM5 8h4v4H5zM9 8h4v4H9zM13 8h4v4h-4zM9 4h4v4H9z', libraries: 'M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9', clean: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', list: 'M10.500 4a6.500 6.500 0 1 0 0 13a6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20', insights: 'M4 20V4M4 20h16M8 15l4-5 3 3 5-7', history: 'M4 12a8 8 0 1 0 3-6.200M4 4v4h4M12 8v4l3 2'}[k]}));
@@ -14,7 +14,7 @@ function side() {
     h('nav', {'aria-label': 'Pages'}, Object.entries(NAV).map(([k, v]) => h('button', {'data-k': 'n' + k, disabled: !S.scan, 'aria-current': k === view ? 'page' : 'false', onclick: () => { go(k); if (k === 'list') document.querySelector('main input[type=search]').focus(); }}, h('span.round', {}, svgIcon(k)), v))),
     ...(S.disks || []).slice(0, 3).map(drive),
     h('button.scan', {'data-k': 'scan', 'data-tip': S.scan ? 'Last scan ' + when(S.scan.time) : '', onclick: () => S.scanning ? api('stop', {}) : startScan()}, S.scanning ? 'Stop' : 'Scan'),
-    h('button.where', {'data-k': 'folders', disabled: S.scanning, onclick: () => folderBox('')}, 'Folders'), h('button.where', {'data-k': 'colors', onclick: lookBox}, 'Colors'), h('span.scanline', {id: 'scanline', role: 'status'}, S.scanning && S.scan ? scanText() : ''));
+    h('button.where', {'data-k': 'folders', disabled: S.scanning, onclick: () => folderBox('')}, 'Folders'), h('button.where', {'data-k': 'colors', onclick: lookBox}, 'Colors'), h('span.scanline', {id: 'scanline', role: 'status'}, S.scan && (S.scanning ? scanText() : dockerBusy ? 'Reading Docker' : '') || ''));
 }
 const scanText = () => S.scanning ? (progress ? `${progress.phase}, ${many(progress.found, 'item')}` : 'Starting') : S.scan ? 'Scanned ' + when(S.scan.time) : '';
 function render() {

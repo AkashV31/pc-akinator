@@ -7,11 +7,15 @@ const DAY = 864e5, BIG = 1e9; // a change worth telling about when the app opens
 let tab = 'news', since = 0, idle = 90, pickd = null, compared = new Map();
 const snaps = () => S.snapshots || [];
 const dates = t => new Date(t).toLocaleDateString([], {dateStyle: 'medium'});
-const byId = id => items().find(i => i.id === id);
 const label = i => i.projectName && i.projectName !== i.name ? i.projectName + ' ' + i.name : plain(i.name) ? i.app : i.name;
 
 // Compares the last scan with an earlier one. days = 0 is the scan before it.
+let differences = {};
 function changes(days) {
+  if (differences.scan !== S.scan) differences = {scan: S.scan};
+  return differences[days] ??= difference(days);
+}
+function difference(days) {
   const l = snaps().slice(0, -1).filter(s => s.roots); // older versions did not note which folders they searched
   const base = days ? l.findLast(s => new Date(S.scan.time) - new Date(s.time) >= days * DAY) || l[0] : l.at(-1);
   if (!base) return null;
@@ -101,7 +105,7 @@ const insight = {
   },
 
   time() {
-    const l = snaps(), pts = l.map((s, i) => ({t: +new Date(s.time), v: Object.values(s.sizes).reduce((a, b) => a + b, 0), moved: i > 0 && s.roots && l[i - 1].roots && s.roots.join('\n') !== l[i - 1].roots.join('\n')}));
+    const l = snaps(), pts = l.map((s, i) => ({t: +new Date(s.time), v: s.total, moved: i > 0 && s.roots && l[i - 1].roots && s.roots.join('\n') !== l[i - 1].roots.join('\n')}));
     if (pts.length < 2) return [talk('One scan so far', 'The line starts with your next scan.')];
     // Older versions did not note sizes per app, so start at the first scan that has them.
     const first = l.slice(0, -1).find(s => s.apps), apps = !first ? [] : by(items(), i => i.app).map(([a, x]) => ({k: a, name: a, size: total(x) - (first.apps[a] || 0), tone: x.some(i => i.ai) ? 'ai' : 'dev'})).filter(a => a.size > 1 << 20).sort((a, b) => b.size - a.size);
@@ -115,7 +119,7 @@ const insight = {
 const head = (a, b) => h('.title', {}, h('h1', {}, a), h('p.soft', {}, b));
 const choice = n => { pickd = pickd === n.k ? null : n.k; render(); };
 // Bubbles too small to see are only in the list beside them.
-function few2(l) { const sum = total(l); return l.filter((n, i) => i < 40 && (n.size > sum * .002 || n.k === pickd)); }
+function few2(l, sel = pickd) { const least = l.length ? Math.min(total(l) * .002, l[0].size / 20) : 0; return l.filter((n, i) => n.k === sel || i < 40 && n.size >= least); }
 
 const differ = n => n.kind === 'model' && compared.get(n.k)?.same === false;
 function models(sel) {

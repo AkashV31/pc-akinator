@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AkashV31/pc-akinator/internal/model"
@@ -59,18 +60,25 @@ var buildDirs = map[string]struct{ source, beside, restore string }{
 }
 
 // walk looks for projects under a folder. proj is the project we are inside.
-func (s *Scanner) walk(dir string, proj *model.Project, depth int) {
-	if s.StopFlag.Load() || depth > 14 || s.visited[system.Key(dir)] || s.known[system.Key(dir)] {
+// Several folders are read at once; wg counts them.
+func (s *Scanner) walk(dir string, proj *model.Project, depth int, wg *sync.WaitGroup) {
+	key := system.Key(dir)
+	s.mu.Lock()
+	done := s.StopFlag.Load() || depth > 14 || s.visited[key] || s.known[key]
+	s.visited[key] = true
+	s.mu.Unlock()
+	if done {
 		return
 	}
-	s.visited[system.Key(dir)] = true
 	ents, err := os.ReadDir(dir)
 	if err != nil {
 		s.size.skipped.Add(1)
 		return
 	}
+	s.mu.Lock()
 	s.folders++
 	s.tell("Looking for projects", dir)
+	s.mu.Unlock()
 
 	names := map[string]bool{}
 	for _, e := range ents {
@@ -90,11 +98,10 @@ func (s *Scanner) walk(dir string, proj *model.Project, depth int) {
 	// Decide whether this folder is a project, or a folder full of projects.
 	inherit := proj
 	if !s.noProj[system.Key(dir)] && (names[".git"] || proj == nil && looksLikeProject(names)) {
-		proj = s.projects[dir]
-		if proj == nil {
-			proj = &model.Project{Path: dir, Name: filepath.Base(dir)}
-			s.projects[dir] = proj
-		}
+		proj = &model.Project{Path: dir, Name: filepath.Base(dir)}
+		s.mu.Lock()
+		s.projects[dir] = proj
+		s.mu.Unlock()
 		inherit = proj
 		if !names[".git"] && childProjects(dir, ents) >= 3 {
 			inherit = nil
@@ -136,7 +143,7 @@ func (s *Scanner) walk(dir string, proj *model.Project, depth int) {
 		if skipNames[low] || strings.HasPrefix(low, ".") && !system.IsFile(filepath.Join(path, "pyvenv.cfg")) {
 			continue
 		}
-		s.walk(path, inherit, depth+1)
+		s.size.spread(wg, func() { s.walk(path, inherit, depth+1, wg) })
 	}
 }
 
@@ -168,11 +175,15 @@ func (s *Scanner) looseFile(e os.DirEntry, path string, proj *model.Project) {
 			return
 		}
 		low := strings.ToLower(e.Name())
-		if !strings.Contains(low, "lock") && fi.ModTime().After(proj.LastActive) && fi.ModTime().Before(time.Now().Add(time.Hour)) {
-			proj.LastActive = fi.ModTime()
+		if !strings.Contains(low, "lock") && fi.ModTime().Before(time.Now().Add(time.Hour)) {
+			s.mu.Lock()
+			if fi.ModTime().After(proj.LastActive) {
+				proj.LastActive = fi.ModTime()
+			}
+			s.mu.Unlock()
 		}
 		if fi.Size() <= limit {
-			s.texts <- textFile{path, proj}
+			s.texts <- textFile{path, fi.Size(), proj}
 		}
 		return
 	}

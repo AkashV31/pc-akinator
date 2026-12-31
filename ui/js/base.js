@@ -44,5 +44,12 @@ async function api(path, data) {
 }
 
 const items = () => S.scan ? S.scan.items : [];
-const projectOf = path => S.scan.projects.find(p => p.path === path);
+// Finding one item or project happens thousands of times for each picture.
+let index = {};
+const indexed = () => index.scan === S.scan ? index : index = {scan: S.scan, items: new Map(items().map(i => [i.id, i])), projects: new Map(S.scan.projects.map(p => [p.path, p]))};
+const byId = id => S.scan && indexed().items.get(id);
+const projectOf = path => indexed().projects.get(path);
+// Draws again when typing pauses.
+let pause;
+const soon = () => { clearTimeout(pause); pause = setTimeout(render, 130); };
 const linuxDocker = () => docker && docker.running && !items().some(i => i.app === 'Docker' && i.category === 'system') ? docker.total : 0;

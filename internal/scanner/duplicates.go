@@ -75,29 +75,12 @@ func separate(l []copyOf) []copyOf {
 	}
 	var out []copyOf
 	for _, c := range l {
-		file := largestFile(c.pkg.Dir)
-		if c.pkg.Largest != "" {
-			file, _ = system.Below(c.pkg.Dir, c.pkg.Largest)
-		}
-		if file == "" || system.LinkCount(file) < 2 {
+		file, err := system.Below(c.pkg.Dir, c.pkg.Largest)
+		if c.pkg.Largest == "" || err != nil || system.LinkCount(file) < 2 {
 			out = append(out, c)
 		}
 	}
 	return out
-}
-
-func largestFile(dir string) string {
-	var best string
-	var top int64
-	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && d.Type().IsRegular() {
-			if fi, err := d.Info(); err == nil && fi.Size() > top {
-				best, top = p, fi.Size()
-			}
-		}
-		return nil
-	})
-	return best
 }
 
 // sameModels finds model and data files with the same content. Files of equal

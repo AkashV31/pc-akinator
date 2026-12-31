@@ -35,7 +35,7 @@ Files that end in `_windows.go`, `_darwin.go` or `_linux.go` are only built for 
 3. **Links** (`scan.go`, `links.go`). Reads source files to see which shared models they mention, and works out which project an AI chat or editor folder is about.
 4. **Sizes** (`size.go`). Measures everything in parallel. Links are never followed, and nothing is counted twice.
 5. **Duplicates** (`duplicates.go`). Packages are matched by name and version from 5 MB. Model files are matched from 20 MB by size and samples, and compared in full later, when you open them in the app.
-6. **Docker** (`internal/docker`). Asks Docker for its containers, images and volumes, and links them to projects.
+6. **Docker** (`internal/docker`). Asks Docker for its containers, images and volumes, and links them to projects. The window asks for this after the scan, because Docker can take minutes to add up its sizes.
 
 Each finding is an `Item` with a path, size, project, a note on how to get it back, and a safety level: `easy`, `careful` or `info`. Only the first two can be removed.
 

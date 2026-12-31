@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AkashV31/pc-akinator/internal/model"
 	"github.com/AkashV31/pc-akinator/internal/scanner"
@@ -134,4 +136,24 @@ func scanHome(h string) *model.Scan {
 	s := scanner.New(func(scanner.Progress) {})
 	s.HomeOnly = true // the computer that runs the tests can hold a lot
 	return s.Run([]string{h})
+}
+
+func TestEarlierKeepsWhatIsCompared(t *testing.T) {
+	now := time.Now()
+	var l []storage.Snapshot
+	for _, days := range []int{90, 40, 20, 10, 3, 1, 0} {
+		l = append(l, storage.Snapshot{Time: now.Add(-time.Duration(days) * 24 * time.Hour), Roots: []string{"/"}, Sizes: map[string]int64{"a": 2, "b": 3}})
+	}
+	var kept []int
+	for i, s := range earlier(l) {
+		if s.Total != 5 {
+			t.Error("total", s.Total)
+		}
+		if s.Sizes != nil {
+			kept = append(kept, i)
+		}
+	}
+	if fmt.Sprint(kept) != "[0 1 3 5]" { // the first, a month ago, a week ago, and the one before
+		t.Error(kept)
+	}
 }

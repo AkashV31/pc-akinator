@@ -61,10 +61,10 @@ function dockerDelete(jobs) {
       refreshDocker();
     }}, 'Delete')));
 }
-async function refreshDocker() {
+async function refreshDocker(quiet) {
   if (dockerBusy) return;
-  dockerBusy = true; render();
-  try { docker = await api('docker'); if (S.scan) S.scan.docker = docker; } catch (e) { alertBox('Docker could not be read', e.message); }
+  dockerBusy = true; quiet ? side() : render();
+  try { docker = await api('docker'); if (S.scan) S.scan.docker = docker; } catch (e) { if (!quiet) alertBox('Docker could not be read', e.message); }
   dockerBusy = false; render();
 }
 async function folderBox(path) {

@@ -13,7 +13,7 @@ const by = (l, f) => { const g = new Map(); for (const i of l) { const k = f(i);
 const node = (k, name, kids, more) => ({k, name, kids: few(kids.sort((a, b) => b.size - a.size), k), size: total(kids), ...more});
 // Keeps a view readable: bubbles too small to see go into one that can be opened.
 function few(l, k) {
-  const sum = total(l), keep = l.filter((n, i) => i < 34 && n.size > sum * .0035), rest = l.slice(keep.length);
+  const least = l.length ? Math.min(total(l) * .0035, l[0].size / 20) : 0, keep = l.filter((n, i) => i < 34 && n.size >= least), rest = l.slice(keep.length);
   return rest.length < 3 ? l : [...keep, {k: k + '…', name: many(rest.length, 'smaller', 'smaller'), size: total(rest), cat: 'none', kids: few(rest, k + '…')}];
 }
 const leaf = (it, name) => ({k: it.id, name: name || it.name, size: it.size, cat: it.category, it, from: it, rel: ''});

@@ -42,24 +42,34 @@ const bounds = cs => ({x0: Math.min(...cs.map(c => c.x - c.r)), x1: Math.max(...
 
 // Lays out nodes in a W by H box. Nodes with `nest` are drawn as a clear
 // bubble that holds the bubbles in nest.
+let laid = new Map(); // the last few, because ticking a bubble moves nothing
 function layout(nodes, W, H) {
+  const key = [W, H, ...nodes.map(n => n.name + n.size + (n.nest ? '[' + n.nest.map(k => k.size) + ']' : ''))].join('|');
+  let got = laid.get(key);
+  if (!got) {
+    if (laid.size > 12) laid.clear();
+    laid.set(key, got = arrange(nodes, W, H));
+  }
+  return got.map(c => ({...c, n: nodes[c.at], inner: c.inner.map(k => ({...k, n: nodes[c.at].nest[k.at]}))}));
+}
+function arrange(nodes, W, H) {
   let scale = 0, res = [];
   for (let pass = 0; pass < 6; pass++) { // gaps and smallest size are in pixels, so settle the scale first
     const px = scale ? 1 / scale : 0, gap = 7 * px, least = 13 * px;
-    const made = nodes.map(n => {
-      if (!n.nest) return {n, r: Math.max(least, Math.sqrt(n.size))};
+    const made = nodes.map((n, at) => {
+      if (!n.nest) return {at, r: Math.max(least, Math.sqrt(n.size))};
       const rs = n.nest.map(k => Math.max(least, Math.sqrt(k.size))), inner = pack(rs, 1, 9 * px), b = bounds(inner), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
       const far = Math.max(...inner.map(c => Math.hypot(c.x - cx, c.y - cy) + c.r)) + 9 * px, half = (wide(short(n.name, 24), 12.5) / 2 + 12) * px;
       // The label sits where the bubble is wide enough for it, and the contents start below it.
       let r = Math.max(far + 13 * px, half * 1.1);
       const label = () => Math.max(9 * px, r - Math.sqrt(Math.max(0, r * r - half * half)));
       while (px && 2 * (r - far) + 9 * px < label() + 24 * px) r *= 1.01;
-      return {n, r, cap: label(), inner: inner.map((c, i) => ({n: n.nest[i], x: c.x - cx, y: c.y - cy + r - far, r: c.r}))};
+      return {at, r, cap: label(), inner: inner.map((c, i) => ({at: i, x: c.x - cx, y: c.y - cy + r - far, r: c.r}))};
     }).sort((a, b) => b.r - a.r);
     const at = pack(made.map(m => m.r), Math.max(1, Math.min(2.2, W / H)), gap), b = bounds(at);
     scale = Math.min(W / (b.x1 - b.x0), H / (b.y1 - b.y0), Math.min(W, H) * .43 / made[0].r);
     const ox = W / 2 - scale * (b.x0 + b.x1) / 2, oy = H / 2 - scale * (b.y0 + b.y1) / 2;
-    res = made.map((m, i) => ({n: m.n, x: ox + at[i].x * scale, y: oy + at[i].y * scale, r: m.r * scale, cap: (m.cap || 0) * scale, inner: (m.inner || []).map(c => ({n: c.n, x: ox + (at[i].x + c.x) * scale, y: oy + (at[i].y + c.y) * scale, r: c.r * scale}))}));
+    res = made.map((m, i) => ({at: m.at, x: ox + at[i].x * scale, y: oy + at[i].y * scale, r: m.r * scale, cap: (m.cap || 0) * scale, inner: (m.inner || []).map(c => ({at: c.at, x: ox + (at[i].x + c.x) * scale, y: oy + (at[i].y + c.y) * scale, r: c.r * scale}))}));
   }
   return res;
 }
@@ -108,7 +118,14 @@ function wide(s, size) {
 }
 // Finds the largest text that fits a round bubble, broken between words. A name
 // that cannot fit shows as initials, or as nothing in the smallest bubbles.
+const fits = new Map();
 function fit(name, r, mark) {
+  const key = name + '|' + r.toFixed(1) + !!mark;
+  if (fits.size > 3000) fits.clear();
+  if (!fits.has(key)) fits.set(key, fitted(name, r, mark));
+  return fits.get(key);
+}
+function fitted(name, r, mark) {
   const R = r * .93 - 1, words = name.replace(/([^\s/_-][\s/_-]+)(?=\S)/g, '$1\0').replace(/(\w{3})(\.[a-z]{3,})/gi, '$1\0$2').split('\0');
   const lay = (ws, size, count, num) => {
     const lh = size * 1.16, nh = num ? small(size) * 1.3 : 0, top = -(count * lh + nh + (mark ? 17 : 0)) / 2 + (mark ? 17 : 0), out = [];

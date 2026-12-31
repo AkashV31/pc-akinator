@@ -30,6 +30,7 @@ async function watch() {
   }
   watching = false; progress = null;
   await load();
+  if (S.scan) refreshDocker(true); // can take minutes, so it doesn't hold up the rest
 }
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && view === 'libraries' && libSel && !$('dialog').open) { libSel = null; render(); }
@@ -37,12 +38,15 @@ document.addEventListener('keydown', e => {
   const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
   if (S.scan && !$('dialog').open && (e.key === '/' && !typing || (e.ctrlKey || e.metaKey) && /^[fk]$/i.test(e.key))) { e.preventDefault(); if (view !== 'list') go('list'); const q = document.querySelector('main input[type=search]'); q.focus(); q.select(); }
 });
+let pointed;
 document.addEventListener('pointermove', e => {
   const t = e.target.closest && e.target.closest('[data-tip]'), tip = $('tip');
   tip.hidden = !t;
   if (t) { tip.textContent = t.dataset.tip; tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = e.clientY + 16 + 'px'; }
   // A row in the side panel and its bubble light up together.
   const over = e.target.closest && e.target.closest('.names button,.bub'), k = over && over.dataset.k.slice(1);
+  if (k === pointed) return;
+  pointed = k;
   document.querySelectorAll('.hint').forEach(x => x.dataset.k.slice(1) !== k && x.classList.remove('hint'));
   if (k) document.querySelectorAll('.names button,.bub').forEach(x => x.dataset.k.slice(1) === k && x.classList.add('hint'));
 });

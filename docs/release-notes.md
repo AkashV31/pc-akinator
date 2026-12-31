@@ -1,15 +1,11 @@
-**New: Libraries.** A list of the Python and Node.js packages in every project. Check them for updates and known security problems, update one, choose an exact version, install a new one, or go back to what you had. Every package is checked before it is installed: [what is checked](https://github.com/AkashV31/pc-akinator/blob/main/docs/security.md#installing-libraries).
+**Faster.** This version fixes speed problems in 2.8.0.
 
-Also new: a clear button that opens a folder in Explorer, Finder or your file manager.
+- **First scan:** 2 to 3 times faster on Linux and macOS in our tests, and at least 5 times faster on Windows.
+- **Docker:** the scan no longer waits for it. Containers and images appear a moment later.
+- **Many similar items:** with several hundred downloads of about the same size in one app, the window stayed empty after the scan. It now shows them.
+- **Window:** Libraries, Docker, Clean up and Search react faster with long lists, and a scan leaves some of the processor free for other work.
 
-Fixed:
-
-- Removing every copy of a duplicated model file, from any page, now needs a clear yes.
-- "What grew most" also counts what was removed.
-- Moved or renamed projects no longer count as new downloads.
-- Files that turn out to differ are no longer listed as duplicates.
-
-The app now goes online, but only when you check, look up or change libraries.
+New in 2.8: [Libraries](https://github.com/AkashV31/pc-akinator/blob/main/docs/user-guide.md), to check, update and install Python and Node.js packages.
 
 | System | File |
 | --- | --- |

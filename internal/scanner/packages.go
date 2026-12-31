@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -57,6 +59,28 @@ func readPlain(base, rel string) ([]byte, error) {
 		return nil, err
 	}
 	return system.ReadSmall(p)
+}
+
+// npmVersions reads the versions from the list that npm keeps in node_modules,
+// so that not every package has to be opened. Like npm, it ignores the list for
+// a folder that changed after it was written.
+func npmVersions(modules string) func(name string, d fs.DirEntry) string {
+	var lock lockList
+	raw, err := readPlain(modules, ".package-lock.json")
+	fi, err2 := os.Lstat(filepath.Join(modules, ".package-lock.json"))
+	if err != nil || err2 != nil || json.Unmarshal(raw, &lock) != nil {
+		return func(string, fs.DirEntry) string { return "" }
+	}
+	return func(name string, d fs.DirEntry) string {
+		if own, err := d.Info(); err != nil || own.ModTime().After(fi.ModTime()) {
+			return ""
+		}
+		return lock.Packages["node_modules/"+name].Version
+	}
+}
+
+type lockList struct {
+	Packages map[string]struct{ Version string }
 }
 
 func npmVersion(dir string) string {
