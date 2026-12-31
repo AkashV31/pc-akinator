@@ -80,6 +80,7 @@ func Start(store *storage.Store) (*Server, string, error) {
 	mux.HandleFunc("GET /api/packages", s.auth(s.packages))
 	mux.HandleFunc("GET /api/packages/info", s.auth(s.packageInfo))
 	mux.HandleFunc("POST /api/packages/check", s.auth(s.packageCheck))
+	mux.HandleFunc("POST /api/packages/audit", s.auth(s.packageAudit))
 	mux.HandleFunc("POST /api/packages/plan", s.auth(s.packagePlan))
 	mux.HandleFunc("POST /api/packages/apply", s.auth(s.packageApply))
 	go (&http.Server{Handler: s.guard(mux), ReadHeaderTimeout: 10 * time.Second}).Serve(ownListener{ln})

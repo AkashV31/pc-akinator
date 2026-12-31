@@ -42,7 +42,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	if removals == nil {
 		removals = []*model.Removal{}
 	}
-	send(w, map[string]any{"rev": s.store.Rev, "scan": s.store.Scan, "roots": s.store.Roots, "snapshots": earlier(s.store.Snapshots), "removals": removals, "palette": s.store.Palette, "mode": s.store.Mode, "seen": s.store.Seen,
+	send(w, map[string]any{"rev": s.store.Rev, "scan": s.store.Scan, "roots": s.store.Roots, "snapshots": earlier(s.store.Snapshots), "removals": removals, "palette": s.store.Palette, "mode": s.store.Mode, "seen": s.store.Seen, "audit": s.store.Audit,
 		"disks": disks, "home": system.HomeDir(), "scanning": scanning, "windows": runtime.GOOS == "windows", "mac": runtime.GOOS == "darwin", "sep": string(filepath.Separator)})
 }
 

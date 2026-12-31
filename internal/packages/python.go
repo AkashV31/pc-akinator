@@ -53,6 +53,10 @@ func (e *Env) readPython() {
 		e.Blocked = "The package folder of this environment is missing."
 		return
 	}
+	e.listPython()
+}
+
+func (e *Env) listPython() {
 	asked := e.requirements()
 	at := map[string]int{}
 	wants := map[string][]string{}

@@ -65,7 +65,7 @@ function librariesPage() {
   if (!libEnv) {
     const libs = everyLib(l), sel = libs.find(r => r.k === libSel);
     return page(libTable(ordered(libs.filter(r => hit(r.name, ...r.where))), pick, libSel, 'Used in'), back, sel ? [head(sel.name, `${many(sel.x.length, 'copy', 'copies')}, ${bytes(sel.size)}`), h('p', {}, 'Choose a project to update it, or to pick another version.'), listed(sel.x.map(p => ({k: p.it.id, name: envName(p.it), size: p.size, tone: p.kind, v: p.version, lib: p.name})), n => openLibs(n.k, n.lib), n => n.v)]
-      : [head(many(libs.length, 'library', 'libraries'), 'in ' + many(l.length, 'environment')), h('p', {}, 'Choose a project to check for updates, install something, or go back to an older version.'), listed(l.map(i => ({k: i.id, name: envName(i), size: i.size, tone: i.category, n: (i.packages || []).length})), n => openLibs(n.k), n => many(n.n, 'library', 'libraries'))]);
+      : [head(many(libs.length, 'library', 'libraries'), 'in ' + many(l.length, 'environment')), auditCard(), h('h2.group', {}, 'Projects'), h('p.soft', {}, 'Choose one to check for updates, install something, or go back to an older version.'), listed(l.map(i => ({k: i.id, name: envName(i), size: i.size, tone: i.category, n: (i.packages || []).length})), n => openLibs(n.k), n => many(n.n, 'library', 'libraries'))]);
   }
   const got = envs.get(libEnv);
   if (!got) readEnv(libEnv);

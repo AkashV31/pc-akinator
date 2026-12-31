@@ -30,6 +30,7 @@ type State struct {
 	Seen      time.Time        `json:"seen"` // the scan whose "new downloads" message was closed
 
 	Changes []*model.PackageRecord `json:"changes"` // newest first
+	Audit   *model.Audit           `json:"audit"`   // the last security check
 	Trusted []string               `json:"trusted"` // projects whose own programs may run for a change
 }
 
