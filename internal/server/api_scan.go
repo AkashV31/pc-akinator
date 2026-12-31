@@ -108,9 +108,11 @@ func (s *Server) scan(w http.ResponseWriter, r *http.Request) {
 		go func() {
 			result := sc.Run(roots)
 			s.store.Mu.Lock()
-			if s.store.Scan != nil {
+			if s.store.Scan != nil && s.store.Scan.Docker != nil {
 				// Docker can take minutes to add up its sizes, so the window asks for it afterwards.
-				result.Docker = s.store.Scan.Docker
+				before := *s.store.Scan.Docker
+				before.Stale = true
+				result.Docker = &before
 			}
 			s.store.Mu.Unlock()
 			if !sc.StopFlag.Load() {

@@ -63,7 +63,7 @@ function dockerDelete(jobs) {
 }
 async function refreshDocker(quiet) {
   if (dockerBusy) return;
-  dockerBusy = true; quiet ? side() : render();
+  dockerBusy = true; quiet && (view !== 'docker' || running()) ? side() : render();
   try { docker = await api('docker'); if (S.scan) S.scan.docker = docker; } catch (e) { if (!quiet) alertBox('Docker could not be read', e.message); }
   dockerBusy = false; render();
 }

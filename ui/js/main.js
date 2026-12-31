@@ -8,7 +8,7 @@ async function load() {
   docker = S.scan && S.scan.docker;
   chosen = new Set([...chosen].filter(id => items().some(i => i.id === id)));
   render();
-  if (S.scanning) watch();
+  if (S.scanning) watch(); else if (S.scan && (!docker || docker.stale)) refreshDocker(true); // not read since the scan
 }
 
 let watching = false;

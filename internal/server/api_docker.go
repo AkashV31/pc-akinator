@@ -18,7 +18,7 @@ func (s *Server) refreshDocker() *model.Docker {
 	d := docker.Read(projects)
 	s.store.Mu.Lock()
 	defer s.store.Mu.Unlock()
-	if s.store.Scan != nil && d.Running {
+	if s.store.Scan != nil { // also when Docker is stopped, so that old containers don't stay
 		s.store.Scan.Docker = d
 		s.store.Save()
 	}

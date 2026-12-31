@@ -157,3 +157,27 @@ func TestEarlierKeepsWhatIsCompared(t *testing.T) {
 		t.Error(kept)
 	}
 }
+
+// Containers from an earlier read must not stay in the list when Docker is stopped.
+func TestStoppedDockerIsRemembered(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Docker is found through its pipe there")
+	}
+	h := testhome.New(t)
+	t.Setenv("DOCKER_HOST", "unix://"+filepath.Join(h, "none.sock"))
+	store := storage.Open()
+	store.Finish(scanHome(h))
+	store.Scan.Docker = &model.Docker{Running: true, Containers: []model.Container{{ID: "c1", State: "running"}}}
+	s := &Server{store: store}
+	s.scan(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/scan", nil))
+	for s.busy() {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if d := store.Scan.Docker; d == nil || !d.Running || !d.Stale {
+		t.Errorf("until Docker is read again, the earlier result is shown and marked as old: %+v", d)
+	}
+	s.refreshDocker()
+	if d := storage.Open().Scan.Docker; d == nil || d.Running || d.Stale || len(d.Containers) != 0 {
+		t.Errorf("%+v", d)
+	}
+}

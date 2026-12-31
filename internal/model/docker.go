@@ -42,6 +42,7 @@ type Volume struct {
 
 type Docker struct {
 	Running    bool        `json:"running"`
+	Stale      bool        `json:"stale"` // from before the last scan
 	Error      string      `json:"error"`
 	Containers []Container `json:"containers"`
 	Images     []Image     `json:"images"`

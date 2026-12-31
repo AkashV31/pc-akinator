@@ -35,6 +35,7 @@ const pages = {
   docker() {
     const again = h('button', {disabled: dockerBusy, onclick: () => refreshDocker()}, dockerBusy ? 'Checking…' : 'Check again');
     const files = items().some(i => i.app === 'Docker') && h('button', {onclick: () => { map.by = 'app'; map.path = ['app:Docker']; map.sel = null; go('map'); }}, 'Docker\'s files on disk');
+    if (!running() && dockerBusy) return h('.stage.one', {}, talk('Reading Docker', 'Adding up the sizes can take a few minutes. You can use the other pages meanwhile.', files && h('.row', {}, files)));
     if (!running()) return h('.stage.one', {}, talk(docker && docker.error ? 'Docker could not be read' : 'Docker is asleep', docker && docker.error || 'Start Docker Desktop and wait until it is ready. Then check again to see your containers as bubbles.', h('.row', {}, again, files)));
     const d = docker, box = c => ({k: c.id, name: c.name, size: c.total, cat: c.state === 'running' ? 'live' : 'stopped', box: c, tip: c.state === 'running' ? 'Running' : 'Stopped'});
     const img = i => ({k: i.id, name: i.tags[0] || 'Untagged image', size: i.size, cat: i.usedBy.length ? 'used' : 'idle', img: i}), vol = v => ({k: 'v' + v.name, name: v.name, size: v.size, cat: v.usedBy.length ? 'used' : 'idle', vol: v});
