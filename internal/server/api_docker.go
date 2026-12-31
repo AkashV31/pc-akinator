@@ -8,6 +8,8 @@ import (
 	"github.com/AkashV31/pc-akinator/internal/model"
 )
 
+var readDocker = docker.Read // tests replace it, because their computer can have a real one
+
 func (s *Server) refreshDocker() *model.Docker {
 	s.store.Mu.Lock()
 	var projects []*model.Project
@@ -15,7 +17,7 @@ func (s *Server) refreshDocker() *model.Docker {
 		projects = s.store.Scan.Projects
 	}
 	s.store.Mu.Unlock()
-	d := docker.Read(projects)
+	d := readDocker(projects)
 	s.store.Mu.Lock()
 	defer s.store.Mu.Unlock()
 	if s.store.Scan != nil { // also when Docker is stopped, so that old containers don't stay

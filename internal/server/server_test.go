@@ -160,11 +160,10 @@ func TestEarlierKeepsWhatIsCompared(t *testing.T) {
 
 // Containers from an earlier read must not stay in the list when Docker is stopped.
 func TestStoppedDockerIsRemembered(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Docker is found through its pipe there")
-	}
+	real := readDocker
+	readDocker = func([]*model.Project) *model.Docker { return &model.Docker{} }
+	defer func() { readDocker = real }()
 	h := testhome.New(t)
-	t.Setenv("DOCKER_HOST", "unix://"+filepath.Join(h, "none.sock"))
 	store := storage.Open()
 	store.Finish(scanHome(h))
 	store.Scan.Docker = &model.Docker{Running: true, Containers: []model.Container{{ID: "c1", State: "running"}}}
