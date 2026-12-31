@@ -228,13 +228,14 @@ func look(now chan struct{}, mine func(Settings) bool) {
 		}
 		due = false
 		tray.Status("Checking")
+		before := space(roots) // so that a download during the scan is noticed next time
 		var stopped bool
 		n, stopped = scan(n, roots, s.Limit, asked, func() bool { return !mine(load()) })
 		if stopped {
 			return
 		}
 		t = trigger{}
-		t.drop(space(roots), s.Limit/2, time.Now())
+		t.drop(before, s.Limit/2, time.Now())
 		tray.Status("Last checked " + n.Checked.Format("15:04"))
 	}
 }

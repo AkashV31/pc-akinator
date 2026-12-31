@@ -40,11 +40,12 @@ version=$("$app" --version | sed 's/.* //')
 watch() { echo "{\"on\":$1,\"limit\":209715200,\"signIn\":false,\"exe\":\"$app\",\"version\":\"$version\"}" > "$data/watch.new"; mv "$data/watch.new" "$data/watch.json"; }
 watch true
 HOME="$home" "$app" --watch & watcher=$!
-for _ in $(seq 120); do [ -f "$data/watch-notes.json" ] && break; sleep 1; done
+for _ in $(seq 400); do [ -f "$data/watch-notes.json" ] && break; sleep 1; done
+[ -f "$data/watch-notes.json" ] || { echo "the first look of the watch did not end"; exit 1; }
 big 400m "Desktop/Dev/chat-bot/.venv/lib/python3.13/site-packages/cuda/x.so"
 for _ in $(seq 200); do grep -q '"name":"chat-bot"' "$data/watch-notes.json" && break; sleep 1; done
 grep -o '"news":.*' "$data/watch-notes.json"
-grep -q '"name":"chat-bot"' "$data/watch-notes.json" || { echo "the watch did not notice the download"; exit 1; }
+grep -q '"name":"chat-bot"' "$data/watch-notes.json" || { echo "the watch did not notice the download"; date; df -m "$home"; ls -la "$data"; exit 1; }
 sleep 3
 screencapture -x "$out/watch.png" || true
 open "dist/PC Akinator.app"
