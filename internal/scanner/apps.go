@@ -47,6 +47,8 @@ func expandIn(p string) []string {
 	return system.Glob(roots[head], filepath.FromSlash(rest))
 }
 
+const installed = "Installed program" // the group of programs themselves
+
 // appData lists what AI agents and development apps keep on disk.
 func appData() []*model.Item {
 	var out []*model.Item
@@ -78,7 +80,7 @@ func appData() []*model.Item {
 			more := macApps[a.name]
 			for _, n := range more.apps {
 				for _, dir := range append(system.Glob("/Applications", n+".app"), system.Glob(system.HomeDir(), "Applications", n+".app")...) {
-					add(&model.Item{Path: dir, Name: "The program itself", Group: "Installed program", Safety: model.SafeInfo, Restore: "Drag it to the Trash in Finder if you no longer use it"})
+					add(&model.Item{Path: dir, Name: "The program itself", Group: installed, Safety: model.SafeInfo, Restore: "Drag it to the Trash in Finder if you no longer use it"})
 				}
 			}
 			for _, n := range more.caches {
@@ -92,7 +94,7 @@ func appData() []*model.Item {
 			program := strings.HasPrefix(d, "$P") || strings.HasPrefix(d, "$X") || strings.HasPrefix(d, "$L/Programs/")
 			for _, dir := range expand(d) {
 				if program && a.name != "Python" {
-					add(&model.Item{Path: dir, Name: "The program itself", Group: "Installed program", Safety: model.SafeInfo, Restore: "Uninstall it from Windows Settings if you no longer use it"})
+					add(&model.Item{Path: dir, Name: "The program itself", Group: installed, Safety: model.SafeInfo, Restore: "Uninstall it from Windows Settings if you no longer use it"})
 					continue
 				}
 				for _, p := range parts {

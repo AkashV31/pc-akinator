@@ -1,9 +1,11 @@
 package scanner
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -128,6 +130,44 @@ func TestScan(t *testing.T) {
 	}
 	if limit := int64(3+25+2+2+4+5+2+2+30)*testhome.MB + 3000010 + 2000; sum > limit {
 		t.Errorf("something is counted twice: %d > %d", sum, limit)
+	}
+}
+
+// Every file is counted once, whichever items it is listed under.
+func TestSizesAddUp(t *testing.T) {
+	h := testhome.New(t)
+	const claude = ".claude"
+	big := testhome.Put(t, 6*testhome.MB, h, claude, "todos", "one", "deep", "er", "still", "x")
+	if err := os.Link(big, filepath.Join(h, claude, "todos", "two")); err != nil {
+		t.Fatal(err)
+	}
+	items := scanHome(h).Items
+	var sum, want int64
+	seen := []os.FileInfo{}
+	for _, it := range items {
+		if it.Via == model.ViaOllama {
+			continue
+		}
+		sum += it.Size
+		held := slices.ContainsFunc(items, func(o *model.Item) bool { return o != it && o.Via != model.ViaOllama && system.Within(o.Path, it.Path) })
+		if held {
+			continue // counted with the item around it
+		}
+		filepath.WalkDir(it.Path, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || !d.Type().IsRegular() {
+				return err
+			}
+			fi, _ := os.Lstat(p)
+			if runtime.GOOS != "windows" && slices.ContainsFunc(seen, func(o os.FileInfo) bool { return os.SameFile(o, fi) }) {
+				return nil
+			}
+			seen = append(seen, fi)
+			want += system.DiskSize(fi)
+			return nil
+		})
+	}
+	if want == 0 || sum != want {
+		t.Errorf("the items add up to %d, the files to %d", sum, want)
 	}
 }
 

@@ -77,6 +77,7 @@ func Start(store *storage.Store) (*Server, string, error) {
 	mux.HandleFunc("POST /api/look", s.auth(s.look))
 	mux.HandleFunc("POST /api/compare", s.auth(s.compare))
 	mux.HandleFunc("POST /api/reveal", s.auth(s.reveal))
+	mux.HandleFunc("POST /api/watch", s.auth(s.watch))
 	mux.HandleFunc("GET /api/packages", s.auth(s.packages))
 	mux.HandleFunc("GET /api/packages/info", s.auth(s.packageInfo))
 	mux.HandleFunc("POST /api/packages/check", s.auth(s.packageCheck))

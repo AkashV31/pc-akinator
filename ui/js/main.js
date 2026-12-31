@@ -50,8 +50,11 @@ document.addEventListener('pointermove', e => {
   document.querySelectorAll('.hint').forEach(x => x.dataset.k.slice(1) !== k && x.classList.remove('hint'));
   if (k) document.querySelectorAll('.names button,.bub').forEach(x => x.dataset.k.slice(1) === k && x.classList.add('hint'));
 });
-// Looks again when the last scan is about a day old, so new downloads are noticed.
-async function freshen() { if (!S.scanning && (!S.scan || Date.now() - new Date(S.scan.time) > 20 * 36e5)) await startScan(); }
+// Looks again when the last scan is about a day old, or older than what the watch noticed.
+async function freshen() {
+  const news = S.watch && S.watch.news[0]; // the watch saw something newer than what is shown
+  if (!S.scanning && (!S.scan || Date.now() - new Date(S.scan.time) > 20 * 36e5 || news && new Date(news.time) > new Date(S.scan.time))) await startScan();
+}
 // Another window may have changed something while this one was in the background.
 addEventListener('focus', async () => {
   if (S.rev == null || S.scanning || $('dialog').open) return;

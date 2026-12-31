@@ -36,6 +36,28 @@ func TestOnline(t *testing.T) {
 			t.Error("a good package was called harmful:", ok, err)
 		}
 	}
+	// Old versions with problems that were fixed later, and one with many of them.
+	for kind, l := range map[string][]Want{Npm: {{"lodash", "4.17.20"}, {"next", "15.1.0"}}, Python: {{"requests", "2.31.0"}, {"Django", "3.2.0"}, {"tensorflow", "2.4.0"}}} {
+		bad, err := problems(ctx, kind, l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range l {
+			fixed := 0
+			for _, p := range bad[w] {
+				if p.Malware {
+					t.Error(w, "called harmful:", p.ID)
+				}
+				if p.Fixed != "" {
+					fixed++
+				}
+			}
+			t.Log(kind, w, len(bad[w]), "problems,", fixed, "with a fix")
+			if fixed == 0 {
+				t.Error(w, "no fix was found:", bad[w])
+			}
+		}
+	}
 	for _, x := range []struct{ kind, name, version, from string }{{Python, "requests", "2.34.2", "github.com/psf/requests"}, {Npm, "esbuild", "0.28.2", "github.com/evanw/esbuild"}} {
 		info, err := Lookup(ctx, x.kind, x.name, "3.13.1")
 		if err != nil {

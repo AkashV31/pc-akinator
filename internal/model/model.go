@@ -4,6 +4,7 @@ package model
 import (
 	"crypto/sha1"
 	"encoding/hex"
+	"fmt"
 	"time"
 
 	"github.com/AkashV31/pc-akinator/internal/system"
@@ -134,3 +135,14 @@ type Removal struct {
 }
 
 func ItemID(p string) string { h := sha1.Sum([]byte(system.Key(p))); return hex.EncodeToString(h[:8]) }
+
+// Bytes writes a size the way people read it.
+func Bytes(n int64) string {
+	f, u := float64(n), 0
+	units := []string{"B", "KB", "MB", "GB", "TB"}
+	for f >= 1024 && u < len(units)-1 {
+		f /= 1024
+		u++
+	}
+	return fmt.Sprintf("%.1f %s", f, units[u])
+}

@@ -14,6 +14,8 @@ internal/
   cleanup           removes items, after the last safety checks
   storage           saves the last scan, the history and the settings
   server            answers the page's requests
+  watch             the background watch: when to scan, and what grew
+  tray              its icon and messages on Windows, macOS and Linux
   window            opens the window on Windows, macOS and Linux
   system            everything else that differs between the three systems
   testhome          builds a sample home folder for the tests
@@ -48,6 +50,14 @@ Each finding is an `Item` with a path, size, project, a note on how to get it ba
 
 The versions from before are kept, so that a change can be taken back.
 
+The security check (`audit.go`) reads every environment, also the copies of packages inside others, and looks up each different version once. It fails as a whole when a list can't be reached.
+
+## The watch
+
+`pc-akinator --watch` is a second, small process with its own lock, so it doesn't stand in the way of the window. The window writes `watch.json` (on or off, and from which size). The watch reads that file every two seconds, and writes what it remembers and what it noticed to `watch-notes.json`. It stops when it is turned off, and when a newer version of the app takes over.
+
+`watch.go` decides when to scan, `growth.go` compares the sizes. A scan for the watch leaves out installed programs and the search for duplicates.
+
 ## The window
 
 | System | Window |
@@ -68,6 +78,7 @@ The page is plain HTML, CSS and JavaScript, without a framework or a build step.
 | `insights.js` | What's new, Forgotten, Duplicates, Over time |
 | `search.js` | search results |
 | `libraries.js` | the Libraries page, and the steps of a change |
+| `audit.js` | the security check of everything that is installed |
 | `pages.js` | the other pages |
 | `dialogs.js` | dialogs, including confirming a removal |
 | `frame.js` | the sidebar, and drawing the open page |

@@ -31,6 +31,31 @@ kill -0 $pid || { echo "the first copy quit"; exit 1; }
 sleep 2
 screencapture -x "$out/second-start.png" || true
 kill $pid
+sleep 1
+
+# The background watch: it remembers what is there, notices a big download, and
+# opens the app when that is opened in Finder.
+data=$(dirname "$state")
+version=$("$app" --version | sed 's/.* //')
+watch() { echo "{\"on\":$1,\"limit\":209715200,\"signIn\":false,\"exe\":\"$app\",\"version\":\"$version\"}" > "$data/watch.new"; mv "$data/watch.new" "$data/watch.json"; }
+watch true
+HOME="$home" "$app" --watch & watcher=$!
+for _ in $(seq 120); do [ -f "$data/watch-notes.json" ] && break; sleep 1; done
+big 400m "Desktop/Dev/chat-bot/.venv/lib/python3.13/site-packages/cuda/x.so"
+for _ in $(seq 200); do grep -q '"name":"chat-bot"' "$data/watch-notes.json" && break; sleep 1; done
+grep -o '"news":.*' "$data/watch-notes.json"
+grep -q '"name":"chat-bot"' "$data/watch-notes.json" || { echo "the watch did not notice the download"; exit 1; }
+sleep 3
+screencapture -x "$out/watch.png" || true
+open "dist/PC Akinator.app"
+sleep 8
+pgrep -fl "PC Akinator.app/Contents/MacOS"
+[ "$(pgrep -f "PC Akinator.app/Contents/MacOS" | wc -l)" -ge 2 ] || { echo "the window did not open while the watch was on"; exit 1; }
+watch false
+for _ in $(seq 20); do kill -0 $watcher 2>/dev/null || break; sleep 1; done
+if kill -0 $watcher 2>/dev/null; then echo "the watch did not stop"; exit 1; fi
+pkill -f "PC Akinator.app/Contents/MacOS"
+sleep 2
 
 # The signed app, opened the way Finder does it.
 open -n "dist/PC Akinator.app"
@@ -39,4 +64,4 @@ pgrep -f "PC Akinator.app/Contents/MacOS" || { echo "open did not start the app"
 osascript -e 'tell application id "io.github.akashv31.pc-akinator" to quit' || pkill -f "PC Akinator.app/Contents/MacOS"
 sleep 3
 if pgrep -f "PC Akinator.app/Contents/MacOS"; then echo "it did not quit"; exit 1; fi
-echo "The Mac app opens, scans, stays single and quits."
+echo "The Mac app opens, scans, stays single, watches and quits."

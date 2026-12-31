@@ -274,3 +274,6 @@ dialog p+p{margin-top:8px}.pickv{margin-top:10px}.panel .pickv{margin:0}
 dialog .scroll>.trouble{margin:0;padding:12px 15px}
 dialog .trouble small{color:var(--soft)}
 dialog .ln>span{min-width:0}
+
+/* background watch */
+dialog .ln.set{padding:12px 0 4px;justify-content:flex-start}

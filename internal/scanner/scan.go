@@ -37,6 +37,7 @@ type Scanner struct {
 	noProj   map[string]bool // home, Desktop and so on are never projects
 	StopFlag atomic.Bool
 	HomeOnly bool // leave out programs and packages installed outside the home folder
+	Light    bool // for the background watch: leave out installed programs, and don't look for duplicates
 	report   func(Progress)
 	last     time.Time
 	folders  int64
@@ -100,7 +101,7 @@ func (s *Scanner) Run(roots []string) *model.Scan {
 	s.tell("Looking in shared download folders", "")
 	known := append(knownCaches(), appData()...)
 	for _, it := range append(known, otherFolders(known)...) {
-		if s.HomeOnly && !system.Within(system.HomeDir(), it.Path) {
+		if s.HomeOnly && !system.Within(system.HomeDir(), it.Path) || s.Light && it.Group == installed {
 			continue
 		}
 		s.add(it, nil)
@@ -175,9 +176,11 @@ func (s *Scanner) Run(roots []string) *model.Scan {
 		a, b := out.Items[i], out.Items[j]
 		return a.Size > b.Size || a.Size == b.Size && a.Path < b.Path
 	})
-	s.last = time.Time{}
-	s.tell("Looking for duplicates", "")
-	out.Dups = s.duplicates(out.Items)
+	if !s.Light {
+		s.last = time.Time{}
+		s.tell("Looking for duplicates", "")
+		out.Dups = s.duplicates(out.Items)
+	}
 	for _, pr := range s.projects { // all of them: removal refuses folders that hold one
 		out.Projects = append(out.Projects, pr)
 	}

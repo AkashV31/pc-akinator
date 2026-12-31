@@ -10,17 +10,20 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/AkashV31/pc-akinator/internal/model"
 	"github.com/AkashV31/pc-akinator/internal/scanner"
 	"github.com/AkashV31/pc-akinator/internal/server"
 	"github.com/AkashV31/pc-akinator/internal/storage"
 	"github.com/AkashV31/pc-akinator/internal/system"
+	"github.com/AkashV31/pc-akinator/internal/watch"
 	"github.com/AkashV31/pc-akinator/internal/window"
 )
 
-var version = "2.8.1"
+var version = "2.9.0"
 
 func main() {
 	system.Harden()
+	watch.Version = version
 	runtime.GOMAXPROCS(max(1, runtime.NumCPU()*3/4)) // leave some of the processor for the window during a scan
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
@@ -32,6 +35,11 @@ func main() {
 				os.Exit(1)
 			}
 			cli(os.Args[2:])
+			return
+		case "--watch": // the icon next to the clock, started by the app or at sign-in
+			if system.AllowedToWatch() {
+				watch.Run()
+			}
 			return
 		case "--help", "-h":
 			fmt.Println("pc-akinator                          open the window\npc-akinator --scan [--json] [folder]  print a report instead")
@@ -50,6 +58,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "PC Akinator could not start:", err)
 		os.Exit(1)
 	}
+	go watch.Ensure()
 	window.Show(srv, url)
 }
 
@@ -86,17 +95,7 @@ func cli(args []string) {
 		if where == "" {
 			where = "shared"
 		}
-		fmt.Printf("%10s  %-18s %-22s %s\n", human(it.Size), it.App, where, it.Path)
+		fmt.Printf("%10s  %-18s %-22s %s\n", model.Bytes(it.Size), it.App, where, it.Path)
 	}
-	fmt.Printf("%10s  total\n", human(sum))
-}
-
-func human(n int64) string {
-	f, u := float64(n), 0
-	units := []string{"B", "KB", "MB", "GB", "TB"}
-	for f >= 1024 && u < len(units)-1 {
-		f /= 1024
-		u++
-	}
-	return fmt.Sprintf("%.1f %s", f, units[u])
+	fmt.Printf("%10s  total\n", model.Bytes(sum))
 }

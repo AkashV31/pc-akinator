@@ -14,6 +14,7 @@ import (
 	"github.com/AkashV31/pc-akinator/internal/scanner"
 	"github.com/AkashV31/pc-akinator/internal/storage"
 	"github.com/AkashV31/pc-akinator/internal/system"
+	"github.com/AkashV31/pc-akinator/internal/watch"
 )
 
 type disk struct {
@@ -42,7 +43,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	if removals == nil {
 		removals = []*model.Removal{}
 	}
-	send(w, map[string]any{"rev": s.store.Rev, "scan": s.store.Scan, "roots": s.store.Roots, "snapshots": earlier(s.store.Snapshots), "removals": removals, "palette": s.store.Palette, "mode": s.store.Mode, "seen": s.store.Seen, "audit": s.store.Audit,
+	send(w, map[string]any{"rev": s.store.Rev, "scan": s.store.Scan, "roots": s.store.Roots, "snapshots": earlier(s.store.Snapshots), "removals": removals, "palette": s.store.Palette, "mode": s.store.Mode, "seen": s.store.Seen, "audit": s.store.Audit, "watch": watch.Now(),
 		"disks": disks, "home": system.HomeDir(), "scanning": scanning, "windows": runtime.GOOS == "windows", "mac": runtime.GOOS == "darwin", "sep": string(filepath.Separator)})
 }
 
@@ -189,6 +190,23 @@ func (s *Server) look(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.Save()
 	send(w, map[string]bool{"ok": true})
+}
+
+// watch turns the background watch on or off.
+func (s *Server) watch(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		On, SignIn bool
+		Limit      int64
+	}
+	if err := body(r, &in); err != nil {
+		fail(w, errors.New("unknown request"))
+		return
+	}
+	if err := watch.Set(in.On, in.Limit, in.SignIn); err != nil {
+		fail(w, err)
+		return
+	}
+	send(w, watch.Now())
 }
 
 func (s *Server) folders(w http.ResponseWriter, r *http.Request) {

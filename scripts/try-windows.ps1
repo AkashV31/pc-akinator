@@ -61,4 +61,29 @@ if ($first.HasExited) { throw 'the first copy quit' }
 Picture second-start
 [void][Win]::PostMessage($window, 0x10, [IntPtr]0, [IntPtr]0) # close
 Until 30 'quitting when the window closes' { $first.HasExited }
-'The Windows app opens, scans, stays single and quits.'
+
+# The background watch: it remembers what is there, notices a big download, and
+# opens the app when its message is clicked.
+$data = "$env:LOCALAPPDATA\PC-Akinator"
+$version = (Select-String -Path cmd/pc-akinator/main.go -Pattern '^var version = "(.*)"').Matches.Groups[1].Value
+function Watch($on) {
+  @{ on = $on; limit = 200MB; signIn = $false; exe = "$app"; version = $version } | ConvertTo-Json | Set-Content "$data\watch.new"
+  Move-Item -Force "$data\watch.new" "$data\watch.json"
+}
+Watch $true
+$watcher = Start-Process $app '--watch' -PassThru
+Until 20 'the icon of the watch' { [Win]::FindWindow('PCAkinatorWatch', 'PC Akinator watch') -ne 0 }
+Until 300 'the first look' { Test-Path "$data\watch-notes.json" }
+Start-Sleep 5
+Big 400 'Desktop\Dev\chat-bot\.venv\Lib\site-packages\cuda\x.pyd'
+Until 300 'noticing the download' { (Get-Content -Raw "$data\watch-notes.json") -match '"name":"chat-bot"' }
+(Get-Content -Raw "$data\watch-notes.json") -replace '^.*"news":', 'News: '
+Start-Sleep 3
+Picture watch
+[void][Win]::PostMessage([Win]::FindWindow('PCAkinatorWatch', 'PC Akinator watch'), 0x8001, [IntPtr]1, [IntPtr]0x405) # a click on the message
+Accept
+Until 60 'the window' { [Win]::FindWindow('webview', 'PC Akinator') -ne 0 }
+Watch $false
+Until 20 'the watch stopping' { $watcher.HasExited }
+[void][Win]::PostMessage([Win]::FindWindow('webview', 'PC Akinator'), 0x10, [IntPtr]0, [IntPtr]0)
+'The Windows app opens, scans, stays single, watches and quits.'

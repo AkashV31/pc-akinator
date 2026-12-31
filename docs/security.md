@@ -39,6 +39,14 @@ Installing is the one thing that brings new code onto your computer, so it has i
 
 What this can't do: a harmful package that nobody has reported yet passes these checks, and its code runs when your project uses it. Proof of where a package was built is shown as PyPI or npm reports it. The app doesn't verify the signature itself.
 
+## The watch
+
+The background watch is off until you turn it on.
+
+- It runs as you, never as administrator. It only reads, and doesn't go online or open a connection that others could use.
+- **Start it when I sign in** adds one entry, which goes away when you turn it off: `PC Akinator watch` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` on Windows, `~/Library/LaunchAgents/io.github.akashv31.pc-akinator.watch.plist` on macOS, and `~/.config/autostart/pc-akinator-watch.desktop` on Linux.
+- That entry starts the program from where it is now. Keep it in a folder that only you can change, not in one that is shared.
+
 ## The window
 
 - The page is served on `127.0.0.1`, so other computers can't reach it.
@@ -47,7 +55,7 @@ What this can't do: a harmful package that nobody has reported yet passes these 
 
 ## Internet
 
-The app sends no usage data. It goes online only on the Libraries page, when you check, look up or change something. It then sends package names and versions to `pypi.org`, `registry.npmjs.org`, `api.npmjs.org` and `api.osv.dev`. pip and npm download the files.
+The app sends no usage data. It goes online only on the Libraries page, when you check, look up or change something. The security check looks up everything that is installed. The app then sends package names and versions to `pypi.org`, `registry.npmjs.org`, `api.npmjs.org` and `api.osv.dev`. pip and npm download the files.
 
 The app's window uses a browser engine. On Linux, a Chrome-type window is started with the internet switched off. If the page opens in your normal browser instead, or on Windows, where the window is part of Microsoft Edge, the browser may contact its maker on its own.
 

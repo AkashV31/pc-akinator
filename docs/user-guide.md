@@ -67,6 +67,14 @@ Some things are left to other tools:
 
 `requirements.txt` is not changed for you. The app tells you when it still asks for the old version.
 
+### Security check
+
+**Check everything**, beside the list of all projects, looks up every installed version in one go. That includes copies inside other packages, and packages installed for the whole computer. Click a result to see what is wrong, which version fixes it, and where it is.
+
+If a library is marked **Harmful**, it may already have run. The app then lists what to do. Removing it is not enough.
+
+A clean result means that nobody has reported a problem yet. Check again now and then. It covers Python and Node.js packages only. If a list can't be reached, you see an error and not a clean result.
+
 ## Docker
 
 Start Docker first. Each container is a bubble inside the bubble of its project. Click one to see its image, volumes and own files, and to delete it. The other tabs show images, volumes and the build cache.
@@ -98,6 +106,20 @@ Press Ctrl+K, or Cmd+K on a Mac, on any page. Search finds projects, packages, m
 ## History
 
 Everything you removed is listed with how to get it back. For a Python environment, the exact list of packages is kept as well.
+
+## Watch for big downloads
+
+This is off until you turn it on: choose **Watch** at the bottom left, then **Turn on**. A small icon then stays next to the clock, or in the menu bar on a Mac, after you close the window. When a project or app has grown by 1 GB, or the size you choose, you get a message such as "chat-bot grew by 2.4 GB". Click it to open the app.
+
+- It looks at the free space twice a minute, which costs almost nothing. It scans when much of it is gone and the download seems to be over, and every six hours.
+- The first look only remembers what is there. Small growth adds up until it is worth a message. Things you moved or renamed don't count.
+- It removes nothing and doesn't go online.
+- Click the icon for **Check now** and **Stop watching**. The Watch dialog lists the last messages.
+- With **Start it when I sign in**, it comes back after a restart.
+
+Not included: installed programs, and containers of Docker on Linux. On a Mac, the messages come from Script Editor, and macOS may ask to allow them first; the icon shows **!** as well. Some Linux desktops, such as plain GNOME, have no place for the icon, but the messages still appear.
+
+Turn the watch off before you delete or replace the program. When you start a newer version, it takes over the watch.
 
 ## Colors
 
@@ -142,4 +164,4 @@ No. Starting it again brings back the window that is already open.
 | macOS | `~/Library/Application Support/PC-Akinator` |
 | Linux | `~/.local/share/pc-akinator` |
 
-To remove PC Akinator, delete the program and this folder.
+To remove PC Akinator, turn off the watch if it is on, then delete the program and this folder.

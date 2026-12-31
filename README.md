@@ -27,6 +27,8 @@ The warnings appear because the files are not signed with a paid certificate. St
 - **Links downloads to projects.** It reads your code to see which project uses which model, environment or container.
 - **What's new.** Shows what was downloaded or grew since an earlier scan, and tells you when 1 GB or more was added.
 - **Libraries.** Lists the Python and Node.js packages of every project. Update one, pick an exact version, install a new one, or go back to what you had. Each package is checked first.
+- **Security check.** Looks up every installed library, also those brought along by others, and shows which versions are known to be harmful or to have security problems.
+- **Watch for big downloads.** If you turn it on, a small icon stays next to the clock and tells you when a project or app has grown a lot.
 - **Forgotten projects.** Lists what projects still hold that you haven't edited for months.
 - **Duplicates.** Finds the same model file or package version stored more than once.
 - **Docker.** Shows containers by size, with the project each one belongs to, and deletes them for you.
@@ -57,7 +59,7 @@ Tools it doesn't know are listed too, when their hidden folder is larger than 20
 
 ## Privacy and safety
 
-Scans stay on your computer, and the app quits when you close its window (up to a minute later). It goes online only when you check, look up or change libraries: then it sends their names and versions to PyPI or npm, and to the OSV security list. Before installing, it compares checksums and stops at packages known to be harmful. No check can prove that a package is safe. It refuses to remove system folders, your home folder or a project itself. [Security](docs/security.md) explains the details.
+Scans stay on your computer, and the app quits when you close its window (up to a minute later), unless you turn on the watch. It goes online only when you check, look up or change libraries: then it sends their names and versions to PyPI or npm, and to the OSV security list. Before installing, it compares checksums and stops at packages known to be harmful. No check can prove that a package is safe. It refuses to remove system folders, your home folder or a project itself. [Security](docs/security.md) explains the details.
 
 ## Build it yourself
 
