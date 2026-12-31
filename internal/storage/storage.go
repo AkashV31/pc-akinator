@@ -30,6 +30,7 @@ type State struct {
 	Seen      time.Time        `json:"seen"` // the scan whose "new downloads" message was closed
 
 	Changes []*model.PackageRecord `json:"changes"` // newest first
+	Audit   *model.Audit           `json:"audit"`   // the last security check
 	Trusted []string               `json:"trusted"` // projects whose own programs may run for a change
 }
 
@@ -39,9 +40,11 @@ type Store struct {
 	State
 }
 
+func File() string { return filepath.Join(system.DataDir(), "state.json") }
+
 func Open() *Store {
 	s := &Store{}
-	if raw, err := os.ReadFile(filepath.Join(system.DataDir(), "state.json")); err == nil {
+	if raw, err := os.ReadFile(File()); err == nil {
 		json.Unmarshal(raw, &s.State)
 	}
 	if s.Scan != nil && s.Scan.Version != model.ScanVersion {
@@ -53,21 +56,14 @@ func Open() *Store {
 	return s
 }
 
-// Save writes to a temporary file first, so a crash cannot leave half a file. Call with mu held.
+// Save must be called with mu held.
 func (s *Store) Save() error {
 	s.Rev++
 	raw, err := json.Marshal(s.State)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(system.DataDir(), 0o700); err != nil {
-		return err
-	}
-	tmp := filepath.Join(system.DataDir(), "state.json.tmp")
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(system.DataDir(), "state.json"))
+	return system.WriteFile("state.json", raw)
 }
 
 func (s *Store) Finish(scan *model.Scan) {

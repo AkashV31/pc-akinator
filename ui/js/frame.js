@@ -14,7 +14,7 @@ function side() {
     h('nav', {'aria-label': 'Pages'}, Object.entries(NAV).map(([k, v]) => h('button', {'data-k': 'n' + k, disabled: !S.scan, 'aria-current': k === view ? 'page' : 'false', onclick: () => { go(k); if (k === 'list') document.querySelector('main input[type=search]').focus(); }}, h('span.round', {}, svgIcon(k)), v))),
     ...(S.disks || []).slice(0, 3).map(drive),
     h('button.scan', {'data-k': 'scan', 'data-tip': S.scan ? 'Last scan ' + when(S.scan.time) : '', onclick: () => S.scanning ? api('stop', {}) : startScan()}, S.scanning ? 'Stop' : 'Scan'),
-    h('button.where', {'data-k': 'folders', disabled: S.scanning, onclick: () => folderBox('')}, 'Folders'), h('button.where', {'data-k': 'colors', onclick: lookBox}, 'Colors'), h('span.scanline', {id: 'scanline', role: 'status'}, S.scan && (S.scanning ? scanText() : dockerBusy ? 'Reading Docker' : '') || ''));
+    h('button.where', {'data-k': 'folders', disabled: S.scanning, onclick: () => folderBox('')}, 'Folders'), h('button.where', {'data-k': 'colors', onclick: lookBox}, 'Colors'), S.watch && h('button.where', {'data-k': 'watch', onclick: () => watchBox()}, S.watch.on ? 'Watch: on' : 'Watch'), h('span.scanline', {id: 'scanline', role: 'status'}, S.scan && (S.scanning ? scanText() : dockerBusy ? 'Reading Docker' : '') || ''));
 }
 const scanText = () => S.scanning ? (progress ? `${progress.phase}, ${many(progress.found, 'item')}` : 'Starting') : S.scan ? 'Scanned ' + when(S.scan.time) : '';
 function render() {

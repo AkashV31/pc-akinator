@@ -121,7 +121,15 @@ func registry(t *testing.T, l []made) {
 		}
 		answer(w, "application/json", out)
 	})
-	mux.HandleFunc("/-/npm/v1/security/advisories/bulk", func(w http.ResponseWriter, r *http.Request) { answer(w, "application/json", map[string]any{}) })
+	mux.HandleFunc("/-/npm/v1/security/advisories/bulk", func(w http.ResponseWriter, r *http.Request) {
+		var in map[string][]string
+		json.NewDecoder(r.Body).Decode(&in)
+		out := map[string]any{}
+		if slices.Contains(in["helper"], "1.0.0") {
+			out["helper"] = []any{map[string]any{"url": "https://github.com/advisories/GHSA-1", "title": "Leaks", "severity": "high", "vulnerable_versions": ">=0.1.0 <1.5.0 || <0.0.9"}}
+		}
+		answer(w, "application/json", out)
+	})
 	mux.HandleFunc("/v1/querybatch", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Queries []struct {
@@ -135,6 +143,9 @@ func registry(t *testing.T, l []made) {
 			v := []any{}
 			if slices.ContainsFunc(names[q.Package.Name], func(m made) bool { return m.evil && m.version == q.Version }) {
 				v = append(v, map[string]string{"id": "MAL-2026-1"})
+			}
+			if q.Package.Name == "demo" && q.Version == "1.0.0" && q.Package.Ecosystem == "PyPI" {
+				v = append(v, map[string]string{"id": "PYSEC-1"}, map[string]string{"id": "GHSA-only-here"})
 			}
 			out = append(out, map[string]any{"vulns": v})
 		}
@@ -255,7 +266,7 @@ func TestPython(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, s := range st {
-		if s.Name == "demo" && (s.Best != "2.0.0" || s.Small || len(s.Problems) != 1 || s.Problems[0].ID != "CVE-1" || s.Problems[0].Fixed != "2.0.0") {
+		if s.Name == "demo" && (s.Best != "2.0.0" || s.Small || len(s.Problems) != 2 || s.Problems[0].ID != "CVE-1" || s.Problems[0].Fixed != "2.0.0") {
 			t.Errorf("a version from yesterday must not be suggested, and the problem must show: %+v", s)
 		}
 	}

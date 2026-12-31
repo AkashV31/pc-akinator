@@ -4,6 +4,7 @@ package model
 import (
 	"crypto/sha1"
 	"encoding/hex"
+	"fmt"
 	"time"
 
 	"github.com/AkashV31/pc-akinator/internal/system"
@@ -73,6 +74,7 @@ type Item struct {
 	Safety      string    `json:"safety"`
 	Size        int64     `json:"size"`
 	Files       int64     `json:"files"`
+	Shared      int64     `json:"shared"` // also part of an older item, so not in size and not freed by a removal
 	Dir         bool      `json:"dir"`
 	Added       time.Time `json:"added"`
 	Project     string    `json:"project"` // path of the project it lives in
@@ -106,7 +108,7 @@ type Project struct {
 }
 
 // ScanVersion goes up when saved scans lack something the window needs.
-const ScanVersion = 3
+const ScanVersion = 4
 
 type Scan struct {
 	Version  int        `json:"version"`
@@ -134,3 +136,14 @@ type Removal struct {
 }
 
 func ItemID(p string) string { h := sha1.Sum([]byte(system.Key(p))); return hex.EncodeToString(h[:8]) }
+
+// Bytes writes a size the way people read it.
+func Bytes(n int64) string {
+	f, u := float64(n), 0
+	units := []string{"B", "KB", "MB", "GB", "TB"}
+	for f >= 1024 && u < len(units)-1 {
+		f /= 1024
+		u++
+	}
+	return fmt.Sprintf("%.1f %s", f, units[u])
+}

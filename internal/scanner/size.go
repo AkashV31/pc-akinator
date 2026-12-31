@@ -27,6 +27,7 @@ func NewSizer(stop func() bool) *sizer {
 
 type tally struct {
 	size, files atomic.Int64
+	shared      atomic.Int64 // counted for something else already, through another name of the same file
 	top         atomic.Int64 // size of the biggest file
 	mu          sync.Mutex
 	biggest     string
@@ -114,6 +115,7 @@ func (s *sizer) file(dir string, fi fs.FileInfo, t *tally) {
 	}
 	if key, ok := system.HardlinkKey(fi); ok {
 		if _, dup := s.seen.LoadOrStore(key, true); dup {
+			t.shared.Add(size)
 			return
 		}
 	}
@@ -150,6 +152,7 @@ type branch struct {
 	name        string
 	dir         bool
 	size, files int64
+	shared      int64
 	kids        []*branch
 }
 
@@ -175,6 +178,7 @@ func (s *sizer) tree(path string, skip skips, depth int) *branch {
 			s.file(path, fi, &t)
 			b.size += t.size.Load()
 			b.files += t.files.Load()
+			b.shared += t.shared.Load()
 			if n := t.size.Load(); n > shownPart {
 				b.kids = append(b.kids, &branch{name: e.Name(), size: n})
 			}
@@ -187,11 +191,12 @@ func (s *sizer) tree(path string, skip skips, depth int) *branch {
 			return
 		}
 		t := s.measure(dirs[i], skip)
-		subs[i] = &branch{name: filepath.Base(dirs[i]), dir: true, size: t.size.Load(), files: t.files.Load()}
+		subs[i] = &branch{name: filepath.Base(dirs[i]), dir: true, size: t.size.Load(), files: t.files.Load(), shared: t.shared.Load()}
 	})
 	for _, k := range subs {
 		b.size += k.size
 		b.files += k.files
+		b.shared += k.shared
 		if k.size > shownPart {
 			b.kids = append(b.kids, k)
 		}

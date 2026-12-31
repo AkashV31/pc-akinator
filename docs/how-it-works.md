@@ -14,6 +14,8 @@ internal/
   cleanup           removes items, after the last safety checks
   storage           saves the last scan, the history and the settings
   server            answers the page's requests
+  watch             the background watch: when to scan, and what grew
+  tray              its icon and messages on Windows, macOS and Linux
   window            opens the window on Windows, macOS and Linux
   system            everything else that differs between the three systems
   testhome          builds a sample home folder for the tests
@@ -33,7 +35,7 @@ Files that end in `_windows.go`, `_darwin.go` or `_linux.go` are only built for 
 1. **Known places** (`caches.go`, `models.go`, `installed.go`, `apps.go`). Package caches, model folders and the data of each app in `applist.go`. Large hidden folders that no rule knows are added too.
 2. **Projects** (`projects.go`). Walks through the chosen folders. A folder with `.git`, `package.json`, `requirements.txt` or similar is a project. Environments, `node_modules`, build output and model files inside belong to it.
 3. **Links** (`scan.go`, `links.go`). Reads source files to see which shared models they mention, and works out which project an AI chat or editor folder is about.
-4. **Sizes** (`size.go`). Measures everything in parallel. Links are never followed, and nothing is counted twice.
+4. **Sizes** (`size.go`). Measures everything in parallel. Links are never followed, and nothing is counted twice. On macOS and Linux a file can have several names; it counts for the oldest item that has it.
 5. **Duplicates** (`duplicates.go`). Packages are matched by name and version from 5 MB. Model files are matched from 20 MB by size and samples, and compared in full later, when you open them in the app.
 6. **Docker** (`internal/docker`). Asks Docker for its containers, images and volumes, and links them to projects. The window asks for this after the scan, because Docker can take minutes to add up its sizes.
 
@@ -47,6 +49,14 @@ Each finding is an `Item` with a path, size, project, a note on how to get it ba
 2. **Apply.** The window can only send back the plan's number. Python packages are installed with `--no-deps --require-hashes`, so exactly the checked files are used. For Node.js the checked `package-lock.json` is put in place, and npm compares each download with its checksums.
 
 The versions from before are kept, so that a change can be taken back.
+
+The security check (`audit.go`) reads every environment, also the copies of packages inside others, and looks up each different version once. It fails as a whole when a list can't be reached.
+
+## The watch
+
+`pc-akinator --watch` is a second, small process with its own lock, so it doesn't stand in the way of the window. The window writes `watch.json` (on or off, and from which size). The watch reads that file every two seconds, and writes what it remembers and what it noticed to `watch-notes.json`. It stops when it is turned off, and when a newer version of the app takes over.
+
+`watch.go` decides when to scan, `growth.go` compares the sizes. A scan for the watch leaves out installed programs and the search for duplicates.
 
 ## The window
 
@@ -68,6 +78,7 @@ The page is plain HTML, CSS and JavaScript, without a framework or a build step.
 | `insights.js` | What's new, Forgotten, Duplicates, Over time |
 | `search.js` | search results |
 | `libraries.js` | the Libraries page, and the steps of a change |
+| `audit.js` | the security check of everything that is installed |
 | `pages.js` | the other pages |
 | `dialogs.js` | dialogs, including confirming a removal |
 | `frame.js` | the sidebar, and drawing the open page |

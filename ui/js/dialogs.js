@@ -67,6 +67,24 @@ async function refreshDocker(quiet) {
   try { docker = await api('docker'); if (S.scan) S.scan.docker = docker; } catch (e) { if (!quiet) alertBox('Docker could not be read', e.message); }
   dockerBusy = false; render();
 }
+// The background watch: on or off, from which size, and what it noticed.
+function watchBox(said) {
+  const w = S.watch, sizes = [[5e2 * 2 ** 20, '500 MB'], ...[1, 2, 5, 10].map(n => [n * 2 ** 30, n + ' GB'])];
+  let limit = w.limit, signIn = w.signIn;
+  const set = async on => {
+    show(h('h2', {}, on ? 'Turning the watch on' : 'Turning the watch off'), h('p', {role: 'status'}, 'One moment.'));
+    try { S.watch = await api('watch', {on, limit, signIn}); side(); watchBox(on ? w.on ? 'Saved.' : 'It is on. You can close this window.' : 'It is off.'); }
+    catch (e) { alertBox('This could not be changed', e.message); }
+  };
+  show(h('h2', {}, 'Watch for big downloads'),
+    said ? h('p', {role: 'status'}, h('b', {}, said)) : h('p', {}, h('span.tag' + (w.on ? '.good' : ''), {}, w.on ? 'On' : 'Off'), w.on && !w.checked.startsWith('0001') && ' Last checked ' + when(w.checked)),
+    h('p', {}, `PC Akinator can stay on after you close its window, as a small icon ${S.mac ? 'in the menu bar' : 'next to the clock'}. It tells you when a project or an app has grown a lot.`),
+    h('p.soft', {}, 'It only looks, and removes nothing. It scans when much free space is gone, and every six hours.' + (S.windows || S.mac ? '' : ' Containers of Docker on Linux are not included. If your desktop has no place for icons, you still get the messages.')),
+    h('.ln.set', {}, h('label', {htmlFor: 'grow'}, 'Tell me about growth of'), h('select', {id: 'grow', 'data-k': 'grow', onchange: e => { limit = +e.target.value; }}, sizes.map(([n, t]) => h('option', {value: n, selected: n === limit}, t + ' or more')))),
+    h('label.opt', {}, h('input', {type: 'checkbox', checked: signIn, onchange: e => { signIn = e.target.checked; }}), h('span', {}, 'Start it when I sign in to this computer')),
+    w.news.length > 0 && [h('h3', {}, 'What it noticed'), h('.scroll', {}, w.news.map(n => h('.ln', {}, h('span', {}, h('strong', {}, n.name), h('.path', {}, n.text), h('small.soft', {}, when(n.time))), h('b.num', {}, '+' + bytes(n.size)))))],
+    h('.end', {}, h('button', {onclick: close}, 'Close'), w.on && h('button', {onclick: () => set(false)}, 'Turn off'), h('button.primary', {onclick: () => set(true)}, w.on ? 'Save' : 'Turn on')));
+}
 async function folderBox(path) {
   let at;
   try { at = await api('folders?path=' + encodeURIComponent(path || '')); } catch (e) { return alertBox('Folder not available', e.message); }

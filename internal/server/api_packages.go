@@ -76,6 +76,29 @@ func (s *Server) packageCheck(w http.ResponseWriter, r *http.Request) {
 	send(w, got)
 }
 
+// packageAudit looks up everything that is installed anywhere.
+func (s *Server) packageAudit(w http.ResponseWriter, r *http.Request) {
+	s.store.Mu.Lock()
+	var items []*model.Item
+	if s.store.Scan != nil {
+		for _, it := range s.store.Scan.Items {
+			c := *it // an update may replace the original meanwhile
+			items = append(items, &c)
+		}
+	}
+	s.store.Mu.Unlock()
+	a, err := packages.Audit(r.Context(), items)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	s.store.Mu.Lock()
+	defer s.store.Mu.Unlock()
+	s.store.Audit = a
+	s.store.Save()
+	send(w, a)
+}
+
 // packagePlan works out a change and keeps it, so that packageApply can only
 // do what was shown.
 func (s *Server) packagePlan(w http.ResponseWriter, r *http.Request) {
@@ -160,6 +183,9 @@ func (s *Server) packageApply(w http.ResponseWriter, r *http.Request) {
 	s.store.Mu.Lock()
 	defer s.store.Mu.Unlock()
 	*it = fresh
+	if a := s.store.Audit; a != nil && readErr == nil {
+		a.Findings = slices.DeleteFunc(a.Findings, func(f model.Finding) bool { return f.Item == e.ID && !after.Still(f) })
+	}
 	if err != nil && rec != nil && readErr == nil && !moved(e, after) {
 		packages.Forget(rec.ID)
 		rec = nil // nothing changed, so there is nothing to go back to

@@ -69,6 +69,7 @@ function itemPanel(it) {
   return [it.safety !== 'info' ? h('button.wide' + (chosen.has(it.id) ? '.on' : '.primary'), {'data-k': 'tick', onclick: () => tick(it)}, chosen.has(it.id) ? '✓ Ticked for removal' : 'Tick for removal') : h('p.soft', {}, 'View only. Deleting this by hand could break an app.'),
     it.safety === 'careful' && h('.note', {}, 'Check first. You may not be able to get this back.'),
     it.restore && h('p', {}, it.category === 'node' && it.safety === 'easy' ? 'Get it back with ' + it.restore : it.restore), it.command && h('p', {}, 'Command: ', h('code', {}, it.command)),
+    it.shared > 2 ** 20 && h('p.soft', {}, `Shares ${bytes(it.shared)} more with something older, such as a download cache. Removing this frees ${it.size > 2 ** 20 ? 'only ' + bytes(it.size) : 'almost nothing'}.`),
     isEnv(it) && h('button.wide', {onclick: () => openLibs(it.id)}, 'Libraries and updates'),
     here.length > 0 && h('.chips', {}, h('span.soft', {}, p ? 'Project' : 'Used by'), here.map(x => h('button.chip', {onclick: () => show2(x.path)}, x.name))),
     it.category === 'models' && !p && !users.length && h('p.soft', {}, 'No project here mentions it.')];

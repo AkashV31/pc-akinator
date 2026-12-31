@@ -10,11 +10,14 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/AkashV31/pc-akinator/internal/model"
 )
 
 // The only places this package connects to. Tests point them somewhere else.
@@ -301,17 +304,11 @@ func (i *Info) Best() *Release {
 	return fresh
 }
 
-// Problem is a published warning about one version of a package.
-type Problem struct {
-	ID      string `json:"id"`
-	Title   string `json:"title"`
-	Level   string `json:"level"`
-	Fixed   string `json:"fixed"`
-	Malware bool   `json:"malware"`
-}
+type Problem = model.Problem
 
-// malware asks OSV, which collects the OpenSSF list of harmful packages.
-func malware(ctx context.Context, kind string, l []Want) (map[Want][]Problem, error) {
+// listed asks OSV which exact versions have a known problem, and returns the
+// numbers of the reports. OSV collects the OpenSSF list of harmful packages too.
+func listed(ctx context.Context, kind string, l []Want) (map[Want][]string, error) {
 	type pack struct {
 		Name      string `json:"name"`
 		Ecosystem string `json:"ecosystem"`
@@ -319,29 +316,69 @@ func malware(ctx context.Context, kind string, l []Want) (map[Want][]Problem, er
 	type query struct {
 		Package pack   `json:"package"`
 		Version string `json:"version"`
+		Page    string `json:"page_token,omitempty"`
+		want    Want
+	}
+	var ask1 []query
+	for _, w := range l {
+		if kind == Python {
+			ask1 = append(ask1, query{Package: pack{canon(w.Name), "PyPI"}, Version: w.Version, want: w})
+		} else {
+			ask1 = append(ask1, query{Package: pack{w.Name, "npm"}, Version: w.Version, want: w})
+		}
+	}
+	out := map[Want][]string{}
+	for round := 0; len(ask1) > 0; round++ {
+		if round > 20 {
+			return nil, errors.New("the answer from the malware list did not end")
+		}
+		var next []query
+		for part := range slices.Chunk(ask1, 500) {
+			var got struct {
+				Results []struct {
+					Vulns []struct{ ID string }
+					Next  string `json:"next_page_token"`
+				}
+			}
+			if err := ask(ctx, OSV+"/v1/querybatch", "", map[string]any{"queries": part}, &got); err != nil {
+				return nil, err
+			}
+			if len(got.Results) != len(part) {
+				return nil, errors.New("the answer from the malware list could not be read")
+			}
+			for i, r := range got.Results {
+				for _, v := range r.Vulns {
+					out[part[i].want] = append(out[part[i].want], v.ID)
+				}
+				if r.Next != "" { // more reports than fit in one answer
+					q := part[i]
+					q.Page = r.Next
+					next = append(next, q)
+				}
+			}
+		}
+		ask1 = next
+	}
+	return out, nil
+}
+
+func isMalware(id string) bool { return strings.HasPrefix(id, "MAL-") }
+
+func harmful(id string) Problem {
+	return Problem{ID: id, Title: "On the public list of harmful packages", Level: "critical", Malware: true}
+}
+
+// malware returns only the versions that are on the list of harmful packages.
+func malware(ctx context.Context, kind string, l []Want) (map[Want][]Problem, error) {
+	ids, err := listed(ctx, kind, l)
+	if err != nil {
+		return nil, err
 	}
 	out := map[Want][]Problem{}
-	for part := range slices.Chunk(l, 500) {
-		var in struct {
-			Queries []query `json:"queries"`
-		}
-		for _, w := range part {
-			in.Queries = append(in.Queries, query{pack{w.Name, map[string]string{Python: "PyPI", Npm: "npm"}[kind]}, w.Version})
-		}
-		var got struct {
-			Results []struct{ Vulns []struct{ ID string } }
-		}
-		if err := ask(ctx, OSV+"/v1/querybatch", "", in, &got); err != nil {
-			return nil, err
-		}
-		if len(got.Results) != len(part) {
-			return nil, errors.New("the answer from the malware list could not be read")
-		}
-		for i, r := range got.Results {
-			for _, v := range r.Vulns {
-				if strings.HasPrefix(v.ID, "MAL-") {
-					out[part[i]] = append(out[part[i]], Problem{ID: v.ID, Title: "On the public list of harmful packages", Level: "critical", Malware: true})
-				}
+	for w, x := range ids {
+		for _, id := range x {
+			if isMalware(id) {
+				out[w] = append(out[w], harmful(id))
 			}
 		}
 	}
@@ -350,16 +387,31 @@ func malware(ctx context.Context, kind string, l []Want) (map[Want][]Problem, er
 
 // problems lists the known security problems of exact versions, and malware.
 func problems(ctx context.Context, kind string, l []Want) (map[Want][]Problem, error) {
-	out, err := malware(ctx, kind, l)
+	ids, err := listed(ctx, kind, l)
 	if err != nil {
 		return nil, err
+	}
+	out := map[Want][]Problem{}
+	var known []Want // those with a report to read
+	for _, w := range l {
+		plain := false
+		for _, id := range ids[w] {
+			if isMalware(id) {
+				out[w] = append(out[w], harmful(id))
+			} else {
+				plain = true
+			}
+		}
+		if plain {
+			known = append(known, w)
+		}
 	}
 	if kind == Npm {
 		// The answer is per name, so two versions of one package go in two rounds.
 		for rest := l; len(rest) > 0; {
 			names, now, later := map[string][]string{}, []Want{}, []Want{}
 			for _, w := range rest {
-				if names[w.Name] != nil {
+				if names[w.Name] != nil || len(now) >= 1000 {
 					later = append(later, w)
 				} else {
 					names[w.Name], now = []string{w.Version}, append(now, w)
@@ -373,7 +425,7 @@ func problems(ctx context.Context, kind string, l []Want) (map[Want][]Problem, e
 		return out, nil
 	}
 	var mu sync.Mutex
-	err = each(l, func(w Want) error {
+	err = each(known, func(w Want) error {
 		var doc struct {
 			Vulnerabilities []struct {
 				ID, Details string
@@ -383,18 +435,20 @@ func problems(ctx context.Context, kind string, l []Want) (map[Want][]Problem, e
 				Withdrawn   *string
 			}
 		}
-		if err := ask(ctx, PyPI+"/pypi/"+canon(w.Name)+"/"+url.PathEscape(w.Version)+"/json", "", nil, &doc); errors.Is(err, errMissing) {
-			return nil // not from PyPI, or taken down; the lookup reports that
-		} else if err != nil {
+		if err := ask(ctx, PyPI+"/pypi/"+canon(w.Name)+"/"+url.PathEscape(w.Version)+"/json", "", nil, &doc); err != nil && !errors.Is(err, errMissing) {
 			return err
 		}
 		mu.Lock()
 		defer mu.Unlock()
+		explained := map[string]bool{}
 		for _, v := range doc.Vulnerabilities {
+			for _, id := range append(v.Aliases, v.ID) {
+				explained[id] = true
+			}
 			if v.Withdrawn != nil {
 				continue
 			}
-			p := Problem{ID: v.ID, Title: v.Details, Malware: strings.HasPrefix(v.ID, "MAL-")}
+			p := Problem{ID: v.ID, Title: v.Details, Malware: isMalware(v.ID)}
 			for _, a := range v.Aliases {
 				if strings.HasPrefix(a, "CVE-") {
 					p.ID = a
@@ -413,14 +467,34 @@ func problems(ctx context.Context, kind string, l []Want) (map[Want][]Problem, e
 				out[w] = append(out[w], p)
 			}
 		}
+		for _, id := range ids[w] { // PyPI doesn't have the text of this one
+			if !isMalware(id) && !explained[id] {
+				out[w] = append(out[w], Problem{ID: id, Title: "On the security list OSV"})
+			}
+		}
 		return nil
 	})
 	return out, err
 }
 
+// fixedIn finds the first version after v that npm's rule no longer covers, in
+// rules such as ">=4.0.0 <4.17.21 || <3.1.0".
+func fixedIn(rule, v string) string {
+	best := ""
+	for _, m := range upTo.FindAllStringSubmatch(rule, -1) {
+		if compare(m[1], v) > 0 && (best == "" || compare(m[1], best) < 0) {
+			best = m[1]
+		}
+	}
+	return best
+}
+
+var upTo = regexp.MustCompile(`<\s*([0-9][0-9A-Za-z.+-]*)`)
+
 func npmProblems(ctx context.Context, names map[string][]string, l []Want, out map[Want][]Problem) error {
 	var got map[string][]struct {
 		URL, Title, Severity string
+		Rule                 string `json:"vulnerable_versions"`
 		CWE                  []string
 	}
 	if err := ask(ctx, NpmJS+"/-/npm/v1/security/advisories/bulk", "", names, &got); err != nil {
@@ -428,7 +502,7 @@ func npmProblems(ctx context.Context, names map[string][]string, l []Want, out m
 	}
 	for _, w := range l {
 		for _, a := range got[w.Name] {
-			out[w] = append(out[w], Problem{ID: a.URL[strings.LastIndex(a.URL, "/")+1:], Title: short(a.Title, 160), Level: a.Severity, Malware: slices.Contains(a.CWE, "CWE-506")})
+			out[w] = append(out[w], Problem{ID: a.URL[strings.LastIndex(a.URL, "/")+1:], Title: short(a.Title, 160), Level: a.Severity, Fixed: fixedIn(a.Rule, w.Version), Malware: slices.Contains(a.CWE, "CWE-506")})
 		}
 	}
 	return nil

@@ -1,11 +1,15 @@
 package scanner
 
 import (
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AkashV31/pc-akinator/internal/model"
 	"github.com/AkashV31/pc-akinator/internal/system"
@@ -128,6 +132,80 @@ func TestScan(t *testing.T) {
 	}
 	if limit := int64(3+25+2+2+4+5+2+2+30)*testhome.MB + 3000010 + 2000; sum > limit {
 		t.Errorf("something is counted twice: %d > %d", sum, limit)
+	}
+}
+
+// Every file is counted once, whichever items it is listed under.
+func TestSizesAddUp(t *testing.T) {
+	h := testhome.New(t)
+	const claude = ".claude"
+	big := testhome.Put(t, 6*testhome.MB, h, claude, "todos", "one", "deep", "er", "still", "x")
+	if err := os.Link(big, filepath.Join(h, claude, "todos", "two")); err != nil {
+		t.Fatal(err)
+	}
+	items := scanHome(h).Items
+	var sum, want int64
+	seen := []os.FileInfo{}
+	for _, it := range items {
+		if it.Via == model.ViaOllama {
+			continue
+		}
+		sum += it.Size
+		held := slices.ContainsFunc(items, func(o *model.Item) bool { return o != it && o.Via != model.ViaOllama && system.Within(o.Path, it.Path) })
+		if held {
+			continue // counted with the item around it
+		}
+		filepath.WalkDir(it.Path, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || !d.Type().IsRegular() {
+				return err
+			}
+			fi, _ := os.Lstat(p)
+			if runtime.GOOS != "windows" && slices.ContainsFunc(seen, func(o os.FileInfo) bool { return os.SameFile(o, fi) }) {
+				return nil
+			}
+			seen = append(seen, fi)
+			want += system.DiskSize(fi)
+			return nil
+		})
+	}
+	if want == 0 || sum != want {
+		t.Errorf("the items add up to %d, the files to %d", sum, want)
+	}
+}
+
+// Tools such as uv give each environment another name for the same files. The
+// oldest item has the size, in every scan, and the others stay in the list.
+func TestSharedFilesStayPut(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("not detected there")
+	}
+	h := testhome.New(t)
+	for i, n := range []string{"z", "a", "m"} {
+		venv := filepath.Join(h, "Dev", n, ".venv")
+		cfg := testhome.Write(t, "home = x", venv, "pyvenv.cfg")
+		file := filepath.Join(venv, "lib", "python3.12", "site-packages", "torch", "x.so")
+		if i == 0 {
+			testhome.Put(t, 7*testhome.MB, file)
+		} else {
+			os.MkdirAll(filepath.Dir(file), 0o755)
+			if err := os.Link(filepath.Join(h, "Dev", "z", ".venv", "lib", "python3.12", "site-packages", "torch", "x.so"), file); err != nil {
+				t.Fatal(err)
+			}
+		}
+		when := time.Now().Add(time.Duration(i-10) * time.Hour)
+		os.Chtimes(cfg, when, when)
+		time.Sleep(20 * time.Millisecond) // macOS goes by when it was made
+	}
+	for range 5 {
+		got := map[string]string{}
+		for _, it := range scanHome(h).Items {
+			if it.Category == model.CatEnvs {
+				got[it.ProjectName] = fmt.Sprint(it.Size>>20, it.Shared>>20)
+			}
+		}
+		if got["z"] != "7 0" || got["a"] != "0 7" || got["m"] != "0 7" {
+			t.Fatal(got)
+		}
 	}
 }
 
