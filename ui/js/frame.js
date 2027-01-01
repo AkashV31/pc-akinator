@@ -31,12 +31,14 @@ function render() {
   // Redrawing replaces everything, so keep the scroll position and keyboard focus.
   const f = document.activeElement, k = f && f.dataset && f.dataset.k, sel = f && f.type === 'search' ? f.selectionStart : null;
   const title = () => document.querySelector('main h1')?.textContent, was = title(), keep = ['page', 'panel'].map(id => [id, $(id) ? $(id).scrollTop : 0]);
+  const drawn = render.view; render.view = view;
   side();
   $('main').replaceChildren(S.scan ? pages[view]() : h('.stage.one', {}, S.scanning
     ? talk('Looking through your folders', h('', {id: 'first'}, 'The first scan can take a few minutes.' + (S.mac ? ' macOS may ask if PC Akinator can open some folders. If you say no, they are left out.' : '')))
     : talk('Find out what your projects downloaded', `The scan looks in ${(S.roots || []).join(', ')} and in the places AI tools and development apps use. It only reads. Nothing is removed until you choose it.`, h('button.primary', {onclick: startScan}, 'Scan now'))));
-  for (const [id, y] of keep) if ($(id) && (id === 'page' || was === title())) $(id).scrollTop = y;
-  if (k) { const el = [...document.querySelectorAll('[data-k]')].find(e => e.dataset.k === k); if (el) { el.focus({preventScroll: true}); if (sel != null) el.setSelectionRange(sel, sel); } }
+  for (const [id, y] of keep) if ($(id) && (id === 'page' || was === title() || was && view === 'clean' && drawn === 'clean')) $(id).scrollTop = y;
+  refocus = null;
+  if (k) { const el = [...document.querySelectorAll('[data-k]')].find(e => e.dataset.k === k); if (el) { el.focus({preventScroll: true}); if (sel != null) el.setSelectionRange(sel, sel); } else if (f.matches('.bub')) refocus = k; }
   bar();
 }
 function quickPick() {

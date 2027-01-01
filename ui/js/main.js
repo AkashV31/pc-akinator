@@ -34,7 +34,7 @@ async function watch() {
 }
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && view === 'libraries' && libSel && !$('dialog').open) { libSel = null; render(); }
-  if ((e.key === 'Escape' || e.key === 'Backspace') && view === 'map' && !$('dialog').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && (map.sel || map.path.length)) { map.sel ? map.sel = null : map.path.pop(); render(); }
+  if ((e.key === 'Escape' || e.key === 'Backspace') && view === 'map' && !$('dialog').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && (map.sel || map.path.length)) { const left = map.sel ? null : map.path.pop(); map.sel = null; render(); if (left) refocus = 'b' + left; }
   const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
   if (S.scan && !$('dialog').open && (e.key === '/' && !typing || (e.ctrlKey || e.metaKey) && /^[fk]$/i.test(e.key))) { e.preventDefault(); if (view !== 'list') go('list'); const q = document.querySelector('main input[type=search]'); q.focus(); q.select(); }
 });

@@ -55,7 +55,7 @@ function layout(nodes, W, H) {
 function arrange(nodes, W, H) {
   let scale = 0, res = [];
   for (let pass = 0; pass < 6; pass++) { // gaps and smallest size are in pixels, so settle the scale first
-    const px = scale ? 1 / scale : 0, gap = 7 * px, least = 13 * px;
+    const px = scale ? 1 / scale : 0, gap = 7 * px, least = 18 * px;
     const made = nodes.map((n, at) => {
       if (!n.nest) return {at, r: Math.max(least, Math.sqrt(n.size))};
       const rs = n.nest.map(k => Math.max(least, Math.sqrt(k.size))), inner = pack(rs, 1, 9 * px), b = bounds(inner), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
@@ -74,6 +74,7 @@ function arrange(nodes, W, H) {
   return res;
 }
 
+let refocus = null; // the bubble that had the focus when the page was drawn again
 let shownKey = null, comeFrom = null; // comeFrom: where the opened bubble was, 0 to 1
 // opt: key (redraw animates only when it changes), pick(node), selected(node), ticked(node)
 function bubbles(nodes, opt) {
@@ -86,12 +87,12 @@ function bubbles(nodes, opt) {
     const fresh = shownKey !== opt.key && !calm.matches, from = comeFrom || {x: .5, y: .5}, els = [];
     shownKey = opt.key; comeFrom = null;
     const one = (c, i) => {
-      const n = c.n, r = c.r, on = opt.ticked && opt.ticked(n), text = !n.nest && fit(n.name, r, on);
+      const n = c.n, r = c.r, on = opt.ticked && opt.ticked(n), room = !n.nest && fit(n.name, r, on), text = room || on && !n.nest && fit(n.name, r); // a small bubble has room for its name or the tick
       const el = h('button.bub.' + (n.tone || n.cat || 'none') + (n.nest ? '.holder' : '') + (on ? '.ticked' : '') + (opt.selected && opt.selected(n) ? '.sel' : ''),
         {'data-k': 'b' + n.k, 'data-tip': n.name + ': ' + bytes(n.size) + (n.tip ? '\n' + n.tip : ''), 'aria-label': n.name + ', ' + bytes(n.size) + (on ? ', ticked' : ''), 'aria-pressed': opt.ticked ? String(!!on) : null,
           onclick: () => { comeFrom = {x: c.x / W, y: c.y / H}; opt.pick(n); }},
         n.nest ? h('span.cap', {}, h('b', {}, short(n.name, 24)), r > 150 && ' ', r > 150 && h('span.num', {}, bytes(n.size)))
-          : h('span.in', {}, on && r > 20 && h('span.mark', {}, '✓'), text && text.lines.map(l => h('b', {}, l)), text && text.num && h('span.num', {}, bytes(n.size))));
+          : h('span.in', {}, on && (room || !text) && h('span.mark', {}, '✓'), text && text.lines.map(l => h('b', {}, l)), text && text.num && h('span.num', {}, bytes(n.size))));
       Object.assign(el.style, {left: c.x - r + 'px', top: c.y - r + 'px', width: 2 * r + 'px', height: 2 * r + 'px'});
 if (!on && !/easy|care|live|stopped|none|idle/.test(el.className)) { if (n.tone === 'ai' || n.tone === 'dev') el.style.setProperty('--dh', ((i * 11) % 27) - 13); el.style.setProperty('--dl', (-.045 * Math.min(1, r / Math.min(W, H) / .4)).toFixed(3)); } // larger is a little deeper
       if (text) { el.style.fontSize = text.size + 'px'; el.style.setProperty('--n', small(text.size) + 'px'); }
@@ -101,7 +102,10 @@ if (!on && !/easy|care|live|stopped|none|idle/.test(el.className)) { if (n.tone 
     };
     let i = 0;
     for (const c of layout(live, W, H)) { one(c, i++); for (const k of c.inner) one(k, i++); }
+    const held = box.contains(document.activeElement) ? document.activeElement.dataset.k : refocus; // drawing again must not lose the keyboard's place
     box.replaceChildren(...els);
+    if (held) (els.find(e => e.dataset.k === held) || els[0]).focus({preventScroll: true});
+    refocus = null;
     if (opt.after) opt.after();
   };
   new ResizeObserver(draw).observe(box);
@@ -165,7 +169,7 @@ function fitted(name, r, mark) {
       }
       out.push(line.trimEnd());
     }
-    if (out.length === n && out.every(l => l.length > 4) && (!cut || out.join('').length > cut.lines.join('').length + 1)) cut = {lines: out, size, num: false};
+    if (out.length === n && out.every(l => l.length > 3) && (!cut || out.join('').length > cut.lines.join('').length + 1)) cut = {lines: out, size, num: false};
   }
   return cut;
 }

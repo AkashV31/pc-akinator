@@ -1,11 +1,11 @@
-**Easier to read.**
+**Fixes for the new look of 2.9.2.**
 
-- **Small bubbles** no longer show initials that say nothing. They show as much of the name as fits, and the full name when you point at one or reach it with the keyboard.
-- **Groups instead of "600 smaller":** many small things are now grouped by project or by name, in their own colors, so you see what they are before you open them.
-- **Clean up** lists the names beside the bubbles. Click a name to tick it.
-- **Left menu:** every page, the scan button and the settings stay in view in a low window, also with several drives.
+- **Clean up:** the list of names stays when you tick one, and stays where you scrolled to, so you can tick several in a row. What you ticked on other pages is listed above it.
+- **Keyboard:** ticking or opening a bubble no longer loses your place.
+- **Small bubbles** show the start of their name, also when they are ticked.
+- **Groups:** up to 100 things are shown one by one, and the grey "smaller" bubble is never the largest. Names of groups are no longer cut inside a word.
 
-Since 2.9.0: a [faster scan and faster bubbles](https://github.com/AkashV31/pc-akinator/releases/tag/v2.9.1), a [security check of installed libraries and a watch for big downloads](https://github.com/AkashV31/pc-akinator/releases/tag/v2.9.0).
+Since 2.9.0: [easier to read small bubbles and groups](https://github.com/AkashV31/pc-akinator/releases/tag/v2.9.2), a [faster scan](https://github.com/AkashV31/pc-akinator/releases/tag/v2.9.1), and a [security check of installed libraries and a watch for big downloads](https://github.com/AkashV31/pc-akinator/releases/tag/v2.9.0).
 
 | System | File |
 | --- | --- |

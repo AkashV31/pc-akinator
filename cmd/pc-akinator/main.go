@@ -19,7 +19,7 @@ import (
 	"github.com/AkashV31/pc-akinator/internal/window"
 )
 
-var version = "2.9.2"
+var version = "2.9.3"
 
 func main() {
 	system.Harden()

@@ -65,14 +65,16 @@ const pages = {
   clean() {
     const can = items().filter(i => i.safety !== 'info'), ticked = can.filter(i => chosen.has(i.id)), easy = quickPick();
     const big = [...can].sort((a, b) => b.size - a.size).slice(0, 60), nodes = big.map(i => ({...leaf(i, plain(i.name) ? i.app : i.projectName && i.projectName !== i.name ? i.projectName + ' ' + i.name : i.name), tone: i.safety === 'easy' ? 'easy' : 'care', tip: i.app}));
+    const others = ticked.filter(i => !big.includes(i)).map(i => ({...leaf(i), tone: 'go', sel: true})), where = n => [n.sel && '✓ Ticked', n.it.app].filter(Boolean).join(', ');
     return stage([h('.crumbs', {}, h('b', {}, 'Click bubbles to tick them'))],
       nodes.length ? bubbles(nodes, {key: 'clean', ticked: n => chosen.has(n.it.id), pick: n => tick(n.it)}) : talk('Nothing to clear', 'Everything found is needed by an app.'),
       legend([['easy', 'Easy to get back'], ['care', 'Check first, may be impossible to get back'], ['go', 'Ticked']]),
       panel(h('.title', {}, h('h1', {}, ticked.length ? bytes(total(ticked)) + ' ticked' : 'Nothing ticked yet'), h('p.soft', {}, 'Nothing is removed until you confirm.')),
         easy.length > 0 && !easy.every(i => chosen.has(i.id)) && h('button.wide', {onclick: () => { easy.forEach(i => chosen.add(i.id)); render(); }}, 'Tick what is safe: ' + bytes(total(easy))),
-        ticked.length ? listed(ticked.map(i => ({...leaf(i), tone: 'go'})), n => tick(n.it), n => [n.it.projectName !== n.name && n.it.projectName, n.it.app].filter(Boolean).join(', ')) : h('p', {}, 'Safe ones are download caches, and packages in projects you have not edited for 60 days.'),
-        can.length > big.length && h('p.soft', {}, `The ${big.length} largest are shown. Search has all ${can.length}.`),
-        !ticked.length && nodes.length > 0 && listed(nodes, n => tick(n.it), n => n.it.app)));
+        h('p', {}, 'Safe ones are download caches, and packages in projects you have not edited for 60 days.'),
+        others.length > 0 && [listed(others, n => tick(n.it), where, 500), h('h2.group', {}, 'Largest')],
+        nodes.length > 0 && listed(nodes.map(n => ({...n, sel: chosen.has(n.it.id), tone: chosen.has(n.it.id) ? 'go' : n.tone})), n => tick(n.it), where),
+        can.length > big.length && h('p.soft', {}, `These are the ${big.length} largest. Search has all ${can.length}.`)));
   },
 
   list() {

@@ -58,7 +58,7 @@ const more = n => n > rows && h('button.more-rows', {'data-k': 'more', onclick: 
 function toggle(k) { open.has(k) ? open.delete(k) : open.add(k); render(); }
 
 const panel = (...kids) => h('aside.panel', {id: 'panel', 'aria-label': 'Details'}, kids);
-function listed(l, pick, note, most = 60) {
+function listed(l, pick, note, most = 100) {
   const max = Math.max(...l.map(n => n.size));
   const share = n => { const i = h('i.dot.' + (n.tone || n.cat)); i.style.width = Math.max(1.5, 100 * n.size / max) + '%'; return h('span.share', {}, i); };
   return h('ul.names', {}, l.slice(0, most).map(n => h('li', {}, h('button', {'data-k': 'l' + n.k, 'aria-current': n.sel ? 'true' : null, onclick: () => pick(n)}, h('i.dot.' + (n.tone || n.cat)), h('span', {}, h('b', {}, n.name), note && note(n) && h('small', {}, note(n))), h('span.num', {}, bytes(n.size)), l.length > 1 && share(n)))));

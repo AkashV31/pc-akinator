@@ -14,9 +14,9 @@ const node = (k, name, kids, more) => ({k, name, kids: few(kids.sort((a, b) => b
 // Keeps a view readable: what is too small to see goes into bubbles that can be
 // opened. One bubble "12 smaller" is enough while it stays a side matter.
 function few(l, k) {
-  const all = total(l), most = l.length > 70 ? 60 : 70, least = l.length ? Math.min(all * .0035, l[0].size / 20) : 0, seen = l.filter((n, i) => i < most && n.size >= least), rest = l.slice(seen.length);
+  const all = total(l), most = l.length > 100 ? 60 : 100, least = l.length ? Math.min(all * .0035, l[0].size / 20) : 0, seen = l.filter((n, i) => i < most && n.size >= least), rest = l.slice(seen.length);
   if (rest.length < 3) return l;
-  if (total(rest) < all / 4) return [...seen, {k: k + '…', name: many(rest.length, 'smaller', 'smaller'), size: total(rest), cat: 'none', kids: shelves(rest, k + '…')}];
+  if (total(rest) <= l[0].size) return [...seen, {k: k + '…', name: many(rest.length, 'smaller', 'smaller'), size: total(rest), cat: 'none', kids: shelves(rest, k + '…')}];
   const big = l.filter(n => n.size >= all * .03);
   return [...big, ...shelves(l.slice(big.length), k + '…')].sort((a, b) => b.size - a.size);
 }
@@ -24,11 +24,11 @@ function few(l, k) {
 // from A to Z, so that each is a few clicks away.
 function shelves(l, k) {
   if (l.length <= 24) return l;
-  const ways = [n => n.it && n.it.projectName || '', n => (/^[^\d\s/_.:-]{2,}/.exec(n.name) || [''])[0].toLowerCase()];
+  const ways = [n => n.it && n.it.projectName || '', n => start(n.name).toLowerCase()];
   for (const way of ways) {
     const got = by(l, way), named = got.filter(g => g[0] && g[1].length > 1), loose = got.filter(g => !named.includes(g)).flatMap(g => g[1]);
     if (got.length < 2 || named.length < 1 || named.length > 45 || loose.length > l.length / 4) continue;
-    return [...named.map(([name, x]) => shelf(k + name, `${name} (${x.length})`, x)), ...(loose.length > 3 ? [shelf(k + '?', `Others (${loose.length})`, loose)] : loose)].sort((a, b) => b.size - a.size);
+    return [...named.map(([name, x]) => shelf(k + name, `${way === ways[1] ? common(x, name.length) : name} (${x.length})`, x)), ...(loose.length > 3 ? [shelf(k + '?', `Others (${loose.length})`, loose)] : loose)].sort((a, b) => b.size - a.size);
   }
   const sorted = [...l].sort((a, b) => byName(a.name, b.name)), each = Math.max(25, Math.ceil(l.length / 30)), out = [];
   for (let i = 0; i < sorted.length; i += each) {
@@ -36,6 +36,16 @@ function shelves(l, k) {
     out.push(part.length === 1 ? part[0] : shelf(k + i, part[0].name + ' to ' + part.at(-1).name, part));
   }
   return out.sort((a, b) => b.size - a.size);
+}
+// The owner in "owner/model", or else the first word.
+const start = s => (/^[^/]{2,}(?=\/)/.exec(s) || /^[^\d\s/_.:-]{2,}/.exec(s) || [''])[0];
+// The whole words that all names start with, at least the first `least` letters.
+function common(l, least) {
+  const [a, ...more] = l.map(n => n.name), word = c => /[\p{L}\p{N}]/u.test(c || '');
+  let n = a.length;
+  for (const b of more) { let i = 0; while (i < n && a[i].toLowerCase() === (b[i] || '').toLowerCase()) i++; n = i; }
+  while (n > least && (word(a[n - 1]) && [a, ...more].some(b => word(b[n])) || !word(a[n - 1]))) n--;
+  return a.slice(0, n);
 }
 // Takes its colour from what fills most of it.
 function shelf(k, name, l) {

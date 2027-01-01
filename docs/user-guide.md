@@ -10,7 +10,7 @@ On a Mac, macOS asks before it lets the app look in the Desktop, Documents and D
 
 ## Bubbles
 
-The area of a bubble is the space it takes. Very small ones are drawn a little larger, so that you can click them, and have no name on them: point at one to see its name and size. Many small ones together are grouped, by project or by name. The number in brackets says how many are inside.
+The area of a bubble is the space it takes. Very small ones are drawn a little larger, so that you can click them, and show only the start of their name: point at one to see all of it. Many small ones together are grouped, by project or by name. The number in brackets says how many are inside.
 
 - Click a bubble to open it: first the app, then what it stores, then its folders and files.
 - Go back with the path at the top, **Back**, or Esc.
@@ -87,7 +87,7 @@ On Windows and macOS, Docker keeps everything in one disk file, which may not sh
 
 ## Clean up
 
-Click bubbles to tick them, or their names in the list on the right. You can tick things on the other pages too. Then press **Remove** at the bottom.
+Click bubbles to tick them, or their names in the list on the right. A second click takes the tick off. You can tick things on the other pages too. Then press **Remove** at the bottom.
 
 - **Easy to get back** means a tool rebuilds or downloads it again.
 - **Check first** means you may not get it back, such as your own models and old chats.
