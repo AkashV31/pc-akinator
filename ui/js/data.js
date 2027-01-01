@@ -11,26 +11,43 @@ const by = (l, f) => { const g = new Map(); for (const i of l) { const k = f(i);
 // A bubble is {k, name, size, cat, kids}. An item's bubble has `it`, and a
 // folder's bubble has `from` and `rel`; their contents are read when opened.
 const node = (k, name, kids, more) => ({k, name, kids: few(kids.sort((a, b) => b.size - a.size), k), size: total(kids), ...more});
-// Keeps a view readable: bubbles too small to see go into one that can be opened.
+// Keeps a view readable: what is too small to see goes into bubbles that can be
+// opened. One bubble "12 smaller" is enough while it stays a side matter.
 function few(l, k) {
-  const least = l.length ? Math.min(total(l) * .0035, l[0].size / 20) : 0, keep = l.filter((n, i) => i < 34 && n.size >= least), rest = l.slice(keep.length);
-  return rest.length < 3 ? l : [...keep, {k: k + '…', name: many(rest.length, 'smaller', 'smaller'), size: total(rest), cat: 'none', kids: shelves(rest, k + '…')}];
+  const all = total(l), most = l.length > 70 ? 60 : 70, least = l.length ? Math.min(all * .0035, l[0].size / 20) : 0, seen = l.filter((n, i) => i < most && n.size >= least), rest = l.slice(seen.length);
+  if (rest.length < 3) return l;
+  if (total(rest) < all / 4) return [...seen, {k: k + '…', name: many(rest.length, 'smaller', 'smaller'), size: total(rest), cat: 'none', kids: shelves(rest, k + '…')}];
+  const big = l.filter(n => n.size >= all * .03);
+  return [...big, ...shelves(l.slice(big.length), k + '…')].sort((a, b) => b.size - a.size);
 }
-// Hundreds of small ones go into bubbles by name, so that each is a few clicks away.
+// Groups many small ones by project, or else by how their names start, or else
+// from A to Z, so that each is a few clicks away.
 function shelves(l, k) {
-  if (l.length <= 60) return few(l, k);
-  const sorted = [...l].sort((a, b) => byName(a.name, b.name)), each = Math.max(30, Math.ceil(l.length / 30)), out = [];
+  if (l.length <= 24) return l;
+  const ways = [n => n.it && n.it.projectName || '', n => (/^[^\d\s/_.:-]{2,}/.exec(n.name) || [''])[0].toLowerCase()];
+  for (const way of ways) {
+    const got = by(l, way), named = got.filter(g => g[0] && g[1].length > 1), loose = got.filter(g => !named.includes(g)).flatMap(g => g[1]);
+    if (got.length < 2 || named.length < 1 || named.length > 45 || loose.length > l.length / 4) continue;
+    return [...named.map(([name, x]) => shelf(k + name, `${name} (${x.length})`, x)), ...(loose.length > 3 ? [shelf(k + '?', `Others (${loose.length})`, loose)] : loose)].sort((a, b) => b.size - a.size);
+  }
+  const sorted = [...l].sort((a, b) => byName(a.name, b.name)), each = Math.max(25, Math.ceil(l.length / 30)), out = [];
   for (let i = 0; i < sorted.length; i += each) {
-    const part = sorted.slice(i, i + each).sort((a, b) => b.size - a.size), id = k + i;
-    out.push({k: id, name: sorted[i].name + ' to ' + sorted[Math.min(i + each, sorted.length) - 1].name, size: total(part), cat: 'none', kids: few(part, id)});
+    const part = sorted.slice(i, i + each);
+    out.push(part.length === 1 ? part[0] : shelf(k + i, part[0].name + ' to ' + part.at(-1).name, part));
   }
   return out.sort((a, b) => b.size - a.size);
+}
+// Takes its colour from what fills most of it.
+function shelf(k, name, l) {
+  const most = by(l, n => (n.tone || '') + ' ' + n.cat).map(g => [g[1][0], total(g[1])]).sort((a, b) => b[1] - a[1])[0][0];
+  return node(k, name, l, {cat: most.cat, tone: most.tone, tip: many(l.length, 'item')});
 }
 const leaf = (it, name) => ({k: it.id, name: name || it.name, size: it.size, cat: it.category, it, from: it, rel: ''});
 const plain = n => /^(Everything else|The program itself)$/.test(n);
 function appNode(name, l) {
-  const kids = by(l, i => i.group || CATS[i.category]).flatMap(([g, x]) => x.length === 1 ? [leaf(x[0], plain(x[0].name) ? g : '')]
-    : [node('g:' + name + g, g, x.map(i => leaf(i, i.projectName && i.category !== 'apps' ? i.projectName + ' ' + i.name : plain(i.name) ? i.path.split(/[\\/]/).at(-1) : '')), {cat: lead(x)})]);
+  const own = i => leaf(i, i.projectName && i.category !== 'apps' ? i.projectName + ' ' + i.name : plain(i.name) ? i.path.split(/[\\/]/).at(-1) : ''), groups = by(l, i => i.group || CATS[i.category]);
+  const kids = groups.length === 1 && l.length > 1 ? l.map(own) // a bubble in a bubble of the same size says nothing
+    : groups.flatMap(([g, x]) => x.length === 1 ? [leaf(x[0], plain(x[0].name) ? g : '')] : [node('g:' + name + g, g, x.map(own), {cat: lead(x)})]);
   if (name === 'Docker' && linuxDocker()) kids.push({k: 'dock', name: 'Containers and images', size: linuxDocker(), cat: 'system', dock: true});
   return node('app:' + name, name, kids, {cat: l.length ? lead(l) : 'system', tone: l.some(i => i.ai) ? 'ai' : 'dev', app: name});
 }

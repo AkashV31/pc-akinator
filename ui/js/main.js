@@ -38,18 +38,33 @@ document.addEventListener('keydown', e => {
   const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
   if (S.scan && !$('dialog').open && (e.key === '/' && !typing || (e.ctrlKey || e.metaKey) && /^[fk]$/i.test(e.key))) { e.preventDefault(); if (view !== 'list') go('list'); const q = document.querySelector('main input[type=search]'); q.focus(); q.select(); }
 });
-let pointed;
-document.addEventListener('pointermove', e => {
-  const t = e.target.closest && e.target.closest('[data-tip]'), tip = $('tip');
+// Says the full name of what is pointed at, or reached with the keyboard.
+function tell(t, x, y) {
+  const tip = $('tip');
   tip.hidden = !t;
-  if (t) { tip.textContent = t.dataset.tip; tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = e.clientY + 16 + 'px'; }
-  // A row in the side panel and its bubble light up together.
-  const over = e.target.closest && e.target.closest('.names button,.bub'), k = over && over.dataset.k.slice(1);
+  if (t) { tip.textContent = t.dataset.tip; tip.style.left = Math.max(8, Math.min(x, innerWidth - tip.offsetWidth - 8)) + 'px'; tip.style.top = Math.min(y, innerHeight - tip.offsetHeight - 8) + 'px'; }
+}
+let pointed;
+// A row in the side panel and its bubble light up together.
+function pair(over) {
+  const k = over && over.dataset.k.slice(1);
   if (k === pointed) return;
   pointed = k;
   document.querySelectorAll('.hint').forEach(x => x.dataset.k.slice(1) !== k && x.classList.remove('hint'));
   if (k) document.querySelectorAll('.names button,.bub').forEach(x => x.dataset.k.slice(1) === k && x.classList.add('hint'));
+}
+document.addEventListener('pointermove', e => {
+  const near = s => e.target.closest && e.target.closest(s);
+  tell(near('[data-tip]'), e.clientX + 12, e.clientY + 16);
+  pair(near('.names button,.bub'));
 });
+document.addEventListener('focusin', e => {
+  if (!e.target.matches('.bub:focus-visible,.names button:focus-visible')) return;
+  const r = e.target.getBoundingClientRect();
+  tell(e.target.closest('[data-tip]'), r.left, r.bottom + 6);
+  pair(e.target);
+});
+document.addEventListener('focusout', () => { $('tip').hidden = true; });
 // Looks again when the last scan is about a day old, or older than what the watch noticed.
 async function freshen() {
   const news = S.watch && S.watch.news[0]; // the watch saw something newer than what is shown

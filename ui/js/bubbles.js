@@ -117,7 +117,7 @@ function wide(s, size) {
   return widths.get(s) * size / 100 + 1;
 }
 // Finds the largest text that fits a round bubble, broken between words. A name
-// that cannot fit shows as initials, or as nothing in the smallest bubbles.
+// that cannot fit is cut, and the smallest bubbles stay empty.
 const fits = new Map();
 function fit(name, r, mark) {
   const key = name + '|' + r.toFixed(1) + !!mark;
@@ -151,9 +151,23 @@ function fitted(name, r, mark) {
     const cut = name.slice(0, Math.ceil(max * .6)) + '…' + name.slice(-Math.floor(max * .4)), t = lay([cut], 11.5, 1, true);
     if (t) return t;
   }
-  const starts = words.map(x => (x.match(/[\p{L}\p{N}]+/u) || [''])[0]).filter(Boolean);
-  const first = starts.length > 1 ? (starts[0][0] + starts[1][0]).toUpperCase() : (starts[0] || '').slice(0, 2);
-  return first && lay([first], Math.min(15, Math.max(10.5, r / 2)), 1, false);
+  let cut = null; // the start of the name, where that says enough; the rest shows when pointed at
+  for (let n = 1; n <= 3; n++) {
+    const size = 9.75, out = [], top = -(n * size * 1.16 + (mark ? 17 : 0)) / 2 + (mark ? 17 : 0);
+    for (let i = 0, w = 0, done = false; i < n && !done; i++) {
+      const y = Math.max(Math.abs(top + i * size * 1.16), Math.abs(top + (i + 1) * size * 1.16)) - size * .12, room = y >= R ? 0 : 2 * Math.sqrt(R * R - y * y);
+      let line = '', from = w;
+      while (w < words.length && wide((line + words[w]).trimEnd(), size) <= room) line += words[w++];
+      if (w < words.length && (i === n - 1 || w === from)) {
+        line += words[w]; done = true;
+        while (line && wide(line.trimEnd() + '…', size) > room) line = line.slice(0, -1);
+        line = line.replace(/[\s/_.-]+$/, '') + '…';
+      }
+      out.push(line.trimEnd());
+    }
+    if (out.length === n && out.every(l => l.length > 4) && (!cut || out.join('').length > cut.lines.join('').length + 1)) cut = {lines: out, size, num: false};
+  }
+  return cut;
 }
 
 // The drive as a bubble filled with liquid. used, tick: 0 to 1

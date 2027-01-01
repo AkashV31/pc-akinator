@@ -71,7 +71,8 @@ const pages = {
       panel(h('.title', {}, h('h1', {}, ticked.length ? bytes(total(ticked)) + ' ticked' : 'Nothing ticked yet'), h('p.soft', {}, 'Nothing is removed until you confirm.')),
         easy.length > 0 && !easy.every(i => chosen.has(i.id)) && h('button.wide', {onclick: () => { easy.forEach(i => chosen.add(i.id)); render(); }}, 'Tick what is safe: ' + bytes(total(easy))),
         ticked.length ? listed(ticked.map(i => ({...leaf(i), tone: 'go'})), n => tick(n.it), n => [n.it.projectName !== n.name && n.it.projectName, n.it.app].filter(Boolean).join(', ')) : h('p', {}, 'Safe ones are download caches, and packages in projects you have not edited for 60 days.'),
-        can.length > big.length && h('p.soft', {}, `The ${big.length} largest are shown. The list has all ${can.length}.`)));
+        can.length > big.length && h('p.soft', {}, `The ${big.length} largest are shown. Search has all ${can.length}.`),
+        !ticked.length && nodes.length > 0 && listed(nodes, n => tick(n.it), n => n.it.app)));
   },
 
   list() {

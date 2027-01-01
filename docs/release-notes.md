@@ -1,11 +1,11 @@
-**Faster and lighter.** The sizes and lists are the same as in 2.9.0.
+**Easier to read.**
 
-- **Scan:** about a third faster on Linux in our tests, and up to twice as fast on macOS. Windows was already quick, and stays about the same.
-- **Bubbles:** with hundreds of small items in one app, such as chats or editor workspaces, bubbles open about four times as fast.
-- **Memory:** the app gives back what a scan needed as soon as it is done.
-- **Watch:** its checks use the faster scan too, so they take less of the processor.
+- **Small bubbles** no longer show initials that say nothing. They show as much of the name as fits, and the full name when you point at one or reach it with the keyboard.
+- **Groups instead of "600 smaller":** many small things are now grouped by project or by name, in their own colors, so you see what they are before you open them.
+- **Clean up** lists the names beside the bubbles. Click a name to tick it.
+- **Left menu:** every page, the scan button and the settings stay in view in a low window, also with several drives.
 
-New in 2.9: a [security check of installed libraries and a watch for big downloads](https://github.com/AkashV31/pc-akinator/releases/tag/v2.9.0).
+Since 2.9.0: a [faster scan and faster bubbles](https://github.com/AkashV31/pc-akinator/releases/tag/v2.9.1), a [security check of installed libraries and a watch for big downloads](https://github.com/AkashV31/pc-akinator/releases/tag/v2.9.0).
 
 | System | File |
 | --- | --- |

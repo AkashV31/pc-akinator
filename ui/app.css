@@ -53,14 +53,14 @@ nav button:hover .round{background:var(--card);transform:scale(1.06)}
 nav button[aria-current=page]{color:var(--ink);font-weight:750}
 nav button[aria-current=page] .round{background:var(--accent);color:var(--accent-ink)}
 nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-.drive{color:var(--soft);line-height:1.3;flex:none}.drive b{color:var(--ink)}
+.drive{color:var(--soft);line-height:1.3;flex:none}.drive+.drive .liquid{display:none}.drive b{color:var(--ink)}
 .liquid{width:58px;display:block;margin:0 auto 3px}
 .glass{fill:var(--card)}.fill{fill:var(--accent)}.going{fill:var(--amber)}.rim{fill:none;stroke:var(--accent);stroke-width:4}
 .scan{width:66px;height:66px;flex:none;padding:0;border:0;border-radius:50%;background:var(--amber);color:#171a22;font-weight:800;font-size:14px;transition:transform .16s}
 .scan:hover{background:#ffc75f;transform:scale(1.06)}
 .where{border:0;background:none;padding:0;font-size:12px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
 .where:hover{background:none;color:var(--ink)}
-.scanline:empty{display:none}
+.scanline{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;flex:none;max-width:92px;line-height:16px}.scanline.busy{height:48px}.scanline:empty{display:none}
 
 /* stage */
 main{min-height:0;min-width:0;overflow:hidden;display:flex}
@@ -163,8 +163,6 @@ main{min-height:0;min-width:0;overflow:hidden;display:flex}
 .stripbar i{flex:0 1 0;min-width:3px}
 .mine{background:var(--ink)}.other{background:color-mix(in srgb,var(--ink) 38%,var(--bg))}.free{background:var(--line)}
 
-@media(max-height:880px){#side{gap:7px}.round{width:40px;height:40px}nav{gap:2px}}
-
 /* list pages */
 .page{flex:1;overflow:auto;padding:22px 24px 34px 8px}
 .page .title{margin:0 8px 14px}
@@ -203,7 +201,13 @@ dialog label.opt{display:flex;gap:10px;padding:8px 0;align-items:start}
 dialog label.opt input{margin-top:3px;accent-color:var(--accent)}
 .end{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
 #tip{position:fixed;z-index:9;background:var(--ink);color:var(--bg);padding:6px 12px;border-radius:14px;font-size:13px;pointer-events:none;white-space:pre-line;max-width:340px}
-@media(max-height:700px){#side{gap:6px;padding-top:10px}#side>img{display:none}.round{width:38px;height:38px}.scan{width:56px;height:56px}.liquid{width:46px}}
+/* In a low window the side gets tighter in steps, so that all of it stays in view: see fitSide. */
+@media(min-width:761px){
+#side.fit1{gap:7px}.fit1 .round{width:40px;height:40px}.fit1 nav{gap:2px}
+#side.fit2{gap:5px;padding:10px 6px}.fit2>img{display:none}.fit2 .round{width:34px;height:34px}.fit2 nav{gap:0;margin:0}.fit2 nav button{gap:0}.fit2 nav svg{width:20px;height:20px}.fit2 .scan{width:54px;height:54px}.fit2 .liquid{width:42px}
+.fit3 nav{display:grid;grid-template-columns:repeat(2,46px);flex:none;gap:5px 0}.fit3 nav button{padding:0;font-size:11px}.fit3 nav button:last-child:nth-child(odd){grid-column:1/3}.fit3 .drive,.fit4 .scan{margin-top:auto}.fit3 .drive~.drive{margin-top:0}
+.fit4 .drive{display:none}.fit4 .scan{width:44px;height:44px;font-size:13px}
+}
 @media(max-width:1000px) and (min-width:761px){.ringrow{grid-template-columns:1fr}.ring{width:118px;margin:auto}.key{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 @media(max-width:1000px){.stage{grid-template-columns:minmax(0,1fr) 262px}.past{grid-template-columns:minmax(0,1fr) 72px auto}.past>small{display:none}}
 @media(max-width:760px){.key{grid-template-columns:repeat(2,minmax(0,1fr))}body{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}#side{grid-row:auto;flex-direction:row;padding:6px 10px}nav{flex-direction:row;margin:0;justify-content:center}.drive{display:none}#side>img{display:none}.stage{grid-template-columns:1fr;grid-template-rows:minmax(0,3fr) minmax(0,2fr)}.stage.one{grid-template-rows:1fr}.canvas{padding:8px 12px}.panel{margin:0 10px 10px}#bar{grid-column:1;margin:0 10px 10px}.page{padding:16px 10px 30px}}
@@ -264,7 +268,7 @@ dialog label.opt input{margin-top:3px;accent-color:var(--accent)}
 .note.stop{background:color-mix(in srgb,var(--bad) 14%,var(--card));color:var(--bad);font-weight:700}
 @media(max-width:1000px){.stage.wideside{grid-template-columns:minmax(0,1fr) 280px}.lib{grid-template-columns:minmax(0,1fr) 76px 110px;gap:8px}.lib>:last-child{display:none}}
 @media(max-width:760px){.stage.wideside{grid-template-columns:1fr}.lib{grid-template-columns:minmax(0,1fr) 72px 112px}}
-@media(max-width:760px){nav button{padding:2px 1px}nav{gap:0}.round{width:32px;height:32px}.scan{width:44px;height:44px}#side{gap:4px;padding:6px 4px}nav button{font-size:11px}}
+@media(max-width:760px){.scanline{display:none}nav button{padding:2px 1px}nav{gap:0}.round{width:32px;height:32px}.scan{width:44px;height:44px}#side{gap:4px;padding:6px 4px}nav button{font-size:11px}}
 dialog p+p{margin-top:8px}.pickv{margin-top:10px}.panel .pickv{margin:0}
 .more-rows{display:block;margin:12px auto}
 
