@@ -73,6 +73,7 @@ The page is plain HTML, CSS and JavaScript, without a framework or a build step.
 | `base.js` | the app's state, building elements, calling the server |
 | `looks.js` | palettes, light and dark |
 | `bubbles.js` | places the bubbles and fits their names |
+| `logos.js` | which app or Docker image has which logo |
 | `data.js` | turns the scan into bubbles that open into each other |
 | `widgets.js` | lists, charts and buttons that several pages use |
 | `insights.js` | What's new, Forgotten, Duplicates, Over time |

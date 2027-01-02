@@ -23,7 +23,7 @@ The warnings appear because the files are not signed with a paid certificate. St
 
 ## What it does
 
-- **Bubbles for everything.** Click an app to see what it stores, then go down into its folders. Group by app, project, type or date.
+- **Bubbles for everything.** Click an app to see what it stores, then go down into its folders. Group by app, project, type or date. Well-known apps show their logo.
 - **Links downloads to projects.** It reads your code to see which project uses which model, environment or container.
 - **What's new.** Shows what was downloaded or grew since an earlier scan, and tells you when 1 GB or more was added.
 - **Libraries.** Lists the Python and Node.js packages of every project. Update one, pick an exact version, install a new one, or go back to what you had. Each package is checked first.
@@ -34,14 +34,19 @@ The warnings appear because the files are not signed with a paid certificate. St
 - **Docker.** Shows containers by size, with the project each one belongs to, and deletes them for you.
 - **Search.** Type `torch` to see every project that has it.
 - **Careful cleanup.** You tick, you confirm, and things go to the Recycle Bin or Trash first.
+- **Your colors.** Four palettes, each light or dark.
 
 ![Libraries of a project, with updates and security problems](docs/images/libraries.png)
 
 | Forgotten projects | Duplicates |
 | --- | --- |
 | ![Projects not edited for three months](docs/images/forgotten.png) | ![The same package in several projects](docs/images/duplicates.png) |
+| **What's new** | **Over time** |
+| ![Downloads since the last scan](docs/images/whats-new.png) | ![Total at each scan](docs/images/over-time.png) |
 | **Docker** | **Clean up** |
 | ![Containers inside the bubble of their project](docs/images/docker.png) | ![Ticked bubbles, ready to remove](docs/images/clean-up.png) |
+| **Search** | **Dark setting** |
+| ![Projects, containers and files that match a word](docs/images/search.png) | ![The same bubbles on a dark background](docs/images/dark.png) |
 
 The pictures show made-up sample projects.
 

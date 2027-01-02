@@ -51,6 +51,6 @@ A logo is optional. Add it to `ui/logos/logos.svg` as two `<symbol>`s that hold 
 ## Make a release
 
 1. Change the version in `cmd/pc-akinator/main.go` and `packaging/windows/winres.json`, and delete `cmd/pc-akinator/rsrc_windows_amd64.syso`. `scripts/build.sh` makes it again.
-2. Update `docs/release-notes.md`.
+2. Update `docs/release-notes.md`, and the README, the guides and the pictures in `docs/images` where something changed.
 3. Push, and wait until the tests pass. Each run keeps pictures of the real app on Windows and macOS under **Artifacts**.
-4. On GitHub, choose **Releases > Draft a new release**, type a new tag such as `v2.9.0`, and publish. GitHub tests and builds everything again, and adds the files and the notes a few minutes later. Pushing a tag does the same.
+4. On GitHub, choose **Releases > Draft a new release**, type a new tag such as `v2.10.0`, and publish. GitHub tests and builds everything again, and adds the files and the notes a few minutes later. Pushing a tag does the same.
