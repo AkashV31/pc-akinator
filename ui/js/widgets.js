@@ -42,7 +42,7 @@ function row(it, opt = {}) {
   const max = it.parts.length ? it.parts[0].size : 0;
   return h('.item' + (on ? '.on' : ''), {}, h('.line', {},
       it.safety === 'info' ? h('span') : h('input', {type: 'checkbox', 'data-k': 'c' + it.id, checked: chosen.has(it.id), 'aria-label': 'Select ' + name, onchange: e => { e.target.checked ? chosen.add(it.id) : chosen.delete(it.id); bar(); }}),
-      h('button.open', {'data-k': 'o' + it.id, 'aria-expanded': String(on), onclick: () => toggle(it.id)}, logo(appLogo(it.app), 28) || h('span.nologo'), h('span', {}, h('b', {}, name), sub.length > 0 && h('small', {}, sub.join(' · ')))),
+      h('button.open', {'data-k': 'o' + it.id, 'aria-expanded': String(on), onclick: () => toggle(it.id)}, logo(appLogo(it.app), 24) || h('span.nologo'), h('span', {}, h('b', {}, name), sub.length > 0 && h('small', {}, sub.join(' · ')))),
       it.safety === 'careful' ? h('span.tag.warn', {}, 'Check first') : it.safety === 'info' ? h('span.tag', {}, 'View only') : h('span'),
       h('span.num', {}, opt.delta ? '+' + bytes(opt.delta) : bytes(it.size)), h('span.chev', {}, icon('right'))),
     on && h('.more', {},

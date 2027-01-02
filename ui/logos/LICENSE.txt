@@ -6,8 +6,8 @@ The drawings come from these collections, made smaller and put in one file:
 
 - Devicon 2.18.0, https://devicon.dev (MIT, below)
 - Lobe Icons 1.107.0, https://github.com/lobehub/lobe-icons (MIT, below)
-- Simple Icons 16.42.0, https://simpleicons.org (CC0 1.0):
-  Chocolatey, Linux, .NET, nginx, VirtualBox and Zed
+- Simple Icons 16.42.0, https://simpleicons.org (CC0 1.0): most of the
+  drawings in one colour
 
 An owner who wants a logo changed or taken out can open an issue at
 https://github.com/AkashV31/pc-akinator/issues

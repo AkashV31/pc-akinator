@@ -92,7 +92,7 @@ function bubbles(nodes, opt) {
         {'data-k': 'b' + n.k, 'data-tip': n.name + ': ' + bytes(n.size) + (n.tip ? '\n' + n.tip : ''), 'aria-label': n.name + ', ' + bytes(n.size) + (on ? ', ticked' : ''), 'aria-pressed': opt.ticked ? String(!!on) : null,
           onclick: () => { comeFrom = {x: c.x / W, y: c.y / H}; opt.pick(n); }},
         n.nest ? h('span.cap', {}, h('b', {}, short(n.name, 24)), r > 150 && ' ', r > 150 && h('span.num', {}, bytes(n.size)))
-          : h('span.in', {}, pic && logo(n.logo, pic.size), on && (room || !text) && h('span.mark', {}, '✓'), text && text.lines.map(l => h('b', {}, l)), text && text.num && h('span.num', {}, bytes(n.size))));
+          : h('span.in', {}, pic && logo(n.logo, pic.size, true), on && (room || !text) && h('span.mark', {}, '✓'), text && text.lines.map(l => h('b', {}, l)), text && text.num && h('span.num', {}, bytes(n.size))));
       Object.assign(el.style, {left: c.x - r + 'px', top: c.y - r + 'px', width: 2 * r + 'px', height: 2 * r + 'px'});
 if (!on && !/easy|care|live|stopped|none|idle/.test(el.className)) { if (n.tone === 'ai' || n.tone === 'dev') el.style.setProperty('--dh', ((i * 11) % 27) - 13); el.style.setProperty('--dl', (-.045 * Math.min(1, r / Math.min(W, H) / .4)).toFixed(3)); } // larger is a little deeper
       if (text) { el.style.fontSize = text.size + 'px'; el.style.setProperty('--n', small(text.size) + 'px'); }
@@ -123,13 +123,13 @@ function wide(s, size) {
 // A logo above the name, where the whole name still fits. A small bubble of an
 // app shows its logo alone, and of anything else its name alone.
 function withLogo(n, r) {
-  if (!drawn.has(n.logo)) return null;
+  if (!drawn.has('mono-' + n.logo)) return null;
   const own = appLogo(n.name) === n.logo;
-  for (const part of [.62, .46]) {
-    const size = Math.round(Math.max(18, Math.min(68, r * part))), text = fit(n.name, r, size + 3);
+  for (const part of [.54, .4]) {
+    const size = Math.round(Math.max(15, Math.min(60, r * part))), text = fit(n.name, r, size + 4);
     if (text && !text.cut && (text.num || own)) return {size, text};
   }
-  return own ? {size: Math.round(Math.min(44, r * 1.25))} : null;
+  return own ? {size: Math.round(Math.min(34, r))} : null;
 }
 // Finds the largest text that fits a round bubble, broken between words. A name
 // that cannot fit is cut, and the smallest bubbles stay empty. above: the height
@@ -145,7 +145,7 @@ function fitted(name, r, above) {
   const R = r * .93 - 1, words = name.replace(/([^\s/_-][\s/_-]+)(?=\S)/g, '$1\0').replace(/(\w{3})(\.[a-z]{3,})/gi, '$1\0$2').split('\0');
   const lay = (ws, size, count, num) => {
     const lh = size * 1.16, nh = num ? small(size) * 1.3 : 0, top = -(count * lh + nh + above) / 2 + above, out = [];
-    if (above - top > R) return null;
+    if (Math.hypot(above - top, above * .36) > R) return null;
     const chord = (y0, y1) => { const y = Math.max(Math.abs(y0), Math.abs(y1)) - size * .12; return y >= R ? 0 : 2 * Math.sqrt(R * R - y * y); };
     let w = 0;
     for (let i = 0; i < count && w < ws.length; i++) {

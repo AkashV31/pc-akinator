@@ -102,11 +102,12 @@ main{min-height:0;min-width:0;overflow:hidden;display:flex}
 
 /* logos */
 #logos{position:absolute;width:0;height:0;overflow:hidden}
-.logo{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line)}
-.logo svg{width:66%;height:66%;display:block}
-.in .logo{margin:0 auto 3px;box-shadow:none}.in .logo:last-child{margin:auto}
-.nologo{width:28px}
-.names.logos button{grid-template-columns:26px minmax(0,1fr) auto}.logos button>.dot{justify-self:center}
+.logo{display:block;flex:none;width:22px;height:22px}
+.logo svg{width:100%;height:100%;display:block}
+.in .logo{margin:0 auto 4px}.in .logo:last-child{margin:auto}
+:root[data-dark] .deep{filter:brightness(2)}
+.nologo{width:24px}
+.names.logos button{grid-template-columns:22px minmax(0,1fr) auto}.logos button>.dot{justify-self:center}
 
 /* colours */
 .looks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}

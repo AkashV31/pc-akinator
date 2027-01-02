@@ -1,6 +1,6 @@
 **Logos of popular apps.**
 
-- **Logos** of about 60 apps, languages and tools, such as Docker, Ollama, VS Code, Python and Hugging Face, on the bubbles and in the lists. Docker containers show the logo of their image, such as PostgreSQL or Redis. The logos are part of the app, so nothing is downloaded to show them.
+- **Logos** of about 60 apps, languages and tools, such as Docker, Ollama, VS Code, Python and Hugging Face, on the bubbles in the color of the text, and in the lists in their own colors. Docker containers show the logo of their image, such as PostgreSQL or Redis. The logos are part of the app, so nothing is downloaded to show them.
 
 Fixes for the new look of 2.9.2:
 

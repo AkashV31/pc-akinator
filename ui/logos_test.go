@@ -41,7 +41,7 @@ func TestLogos(t *testing.T) {
 				t.Error("unexpected attribute", a.Name.Local, a.Value)
 			}
 			if el.Name.Local == "symbol" && n == "id" {
-				drawn[strings.TrimPrefix(a.Value, "logo-")] = true
+				drawn[a.Value] = true
 			}
 		}
 	}
@@ -54,7 +54,7 @@ func TestLogos(t *testing.T) {
 		}
 		for _, m := range regexp.MustCompile(`(?:'([^']+)'|(\w+)): '(\w+)'`).FindAllStringSubmatch(line, -1) {
 			used[m[3]] = true
-			if !drawn[m[3]] {
+			if !drawn["mono-"+m[3]] {
 				t.Error("no drawing for", m[0])
 			}
 			if strings.HasPrefix(line, "const LOGOS") {
@@ -63,7 +63,7 @@ func TestLogos(t *testing.T) {
 		}
 	}
 	for n := range drawn {
-		if !used[n] {
+		if !used[n[5:]] {
 			t.Error("never shown:", n)
 		}
 	}
