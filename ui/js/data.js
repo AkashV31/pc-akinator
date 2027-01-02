@@ -52,14 +52,15 @@ function shelf(k, name, l) {
   const most = by(l, n => (n.tone || '') + ' ' + n.cat).map(g => [g[1][0], total(g[1])]).sort((a, b) => b[1] - a[1])[0][0];
   return node(k, name, l, {cat: most.cat, tone: most.tone, tip: many(l.length, 'item')});
 }
-const leaf = (it, name) => ({k: it.id, name: name || it.name, size: it.size, cat: it.category, it, from: it, rel: ''});
+const leaf = (it, name) => ({k: it.id, name: name || it.name, logo: appLogo(it.app), size: it.size, cat: it.category, it, from: it, rel: ''});
+const bare = n => ({...n, logo: ''}); // inside an app its logo says nothing new
 const plain = n => /^(Everything else|The program itself)$/.test(n);
 function appNode(name, l) {
-  const own = i => leaf(i, i.projectName && i.category !== 'apps' ? i.projectName + ' ' + i.name : plain(i.name) ? i.path.split(/[\\/]/).at(-1) : ''), groups = by(l, i => i.group || CATS[i.category]);
+  const own = i => bare(leaf(i, i.projectName && i.category !== 'apps' ? i.projectName + ' ' + i.name : plain(i.name) ? i.path.split(/[\\/]/).at(-1) : '')), groups = by(l, i => i.group || CATS[i.category]);
   const kids = groups.length === 1 && l.length > 1 ? l.map(own) // a bubble in a bubble of the same size says nothing
-    : groups.flatMap(([g, x]) => x.length === 1 ? [leaf(x[0], plain(x[0].name) ? g : '')] : [node('g:' + name + g, g, x.map(own), {cat: lead(x)})]);
+    : groups.flatMap(([g, x]) => x.length === 1 ? [bare(leaf(x[0], plain(x[0].name) ? g : ''))] : [node('g:' + name + g, g, x.map(own), {cat: lead(x)})]);
   if (name === 'Docker' && linuxDocker()) kids.push({k: 'dock', name: 'Containers and images', size: linuxDocker(), cat: 'system', dock: true});
-  return node('app:' + name, name, kids, {cat: l.length ? lead(l) : 'system', tone: l.some(i => i.ai) ? 'ai' : 'dev', app: name});
+  return node('app:' + name, name, kids, {cat: l.length ? lead(l) : 'system', tone: l.some(i => i.ai) ? 'ai' : 'dev', app: name, logo: appLogo(name)});
 }
 function tree() {
   const all = items();
@@ -71,7 +72,7 @@ function tree() {
   } else if (map.by === 'project') {
     kids = by(all.filter(i => i.project), i => i.project).map(([p, l]) => node('pro:' + p, projectOf(p)?.name || l[0].projectName, l.map(i => leaf(i, i.category === 'apps' ? i.app + ' ' + (i.group || '').toLowerCase() : '')), {cat: lead(l), project: p}));
   } else if (map.by === 'type') {
-    kids = byCat(all).map(([c]) => node('cat:' + c, CATS[c], by(all.filter(i => i.category === c), i => i.app).map(([a, x]) => x.length === 1 ? leaf(x[0], a) : node(c + a, a, x.map(i => leaf(i, i.projectName ? i.projectName + ' ' + i.name : '')), {cat: c})), {cat: c}));
+    kids = byCat(all).map(([c]) => node('cat:' + c, CATS[c], by(all.filter(i => i.category === c), i => i.app).map(([a, x]) => x.length === 1 ? leaf(x[0], a) : node(c + a, a, x.map(i => bare(leaf(i, i.projectName ? i.projectName + ' ' + i.name : ''))), {cat: c, logo: appLogo(a)})), {cat: c}));
   } else {
     const news = new Set((changes(0)?.fresh || []).map(x => x.it.id)), days = i => (Date.now() - new Date(i.added)) / 864e5, span = [['Today', 1], ['This week', 7], ['This month', 31], ['Last 3 months', 92], ['Last 6 months', 183], ['This past year', 366], ['Older', Infinity]];
     kids = by(all, i => news.has(i.id) ? 'New since last scan' : span.find(s => days(i) < s[1])?.[0] || 'Older').map(([t, l]) => node('t:' + t, t, l.map(i => leaf(i, i.projectName ? i.projectName + ' ' + i.name : plain(i.name) ? i.app : '')), {cat: lead(l)}));

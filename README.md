@@ -82,4 +82,6 @@ scripts/build-mac.sh    # macOS, on a Mac
 
 ## License
 
-[Apache License 2.0](LICENSE). The Nunito font and the changed copy of go-webview2 have their own licenses, in `ui/fonts` and `third_party/go-webview2`.
+[Apache License 2.0](LICENSE). The Nunito font, the logos and the changed copy of go-webview2 have their own licenses, in `ui/fonts`, `ui/logos` and `third_party/go-webview2`.
+
+The logos and names of apps are trademarks of their owners. They only show what something belongs to. PC Akinator is not connected to or approved by any of them.

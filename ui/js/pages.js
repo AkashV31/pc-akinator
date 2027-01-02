@@ -24,7 +24,7 @@ const pages = {
       legend(root && map.by === 'app' ? [['ai', 'AI agents and models'], ['dev', 'Development apps and languages']] : f ? [[shown.cat === 'none' ? cur.cat : shown.cat, 'Folder'], ['none', 'File']] : byCat(items()).map(([c]) => [c, CATS[c]])),
       panel(!root && h('button.back', {onclick: () => sel ? (map.sel = null, render()) : jump(t.length - 2)}, icon('left'), 'Back'),
         root && !sel ? card(cur.size, 'found', map.by === 'app' ? [['ai', 'AI agents and models', total(cur.kids.filter(n => n.tone === 'ai'))], ['dev', 'Development apps', cur.size - total(cur.kids.filter(n => n.tone === 'ai'))]] : byCat(map.by === 'project' ? items().filter(i => i.project) : items()).map(([c, n]) => [c, CATS[c], n]), driveStrip(cur.size))
-          : h('.title', {}, h('h1', {}, shown.name), h('p.soft', {}, bytes(shown.size) + (shown.kids && shown.kids.length ? ' in ' + many(shown.kids.length, 'bubble') : ''))),
+          : h('.title', {}, logo(shown.logo, 44), h('', {}, h('h1', {}, shown.name), h('p.soft', {}, bytes(shown.size) + (shown.kids && shown.kids.length ? ' in ' + many(shown.kids.length, 'bubble') : '')))),
         it && itemPanel(it),
         shown.project && [projectOf(shown.project) && edited(projectOf(shown.project)) && h('p', {}, 'Last edited ' + edited(projectOf(shown.project))), sharedBy(shown.project), pathLink(shown.project, {folder: shown.project})],
         shown.app === 'Docker' && !running() && h('button.wide', {onclick: () => go('docker')}, 'Show containers'),
@@ -37,8 +37,8 @@ const pages = {
     const files = items().some(i => i.app === 'Docker') && h('button', {onclick: () => { map.by = 'app'; map.path = ['app:Docker']; map.sel = null; go('map'); }}, 'Docker\'s files on disk');
     if (!running() && dockerBusy) return h('.stage.one', {}, talk('Reading Docker', 'Adding up the sizes can take a few minutes. You can use the other pages meanwhile.', files && h('.row', {}, files)));
     if (!running()) return h('.stage.one', {}, talk(docker && docker.error ? 'Docker could not be read' : 'Docker is asleep', docker && docker.error || 'Start Docker Desktop and wait until it is ready. Then check again to see your containers as bubbles.', h('.row', {}, again, files)));
-    const d = docker, box = c => ({k: c.id, name: c.name, size: c.total, cat: c.state === 'running' ? 'live' : 'stopped', box: c, tip: c.state === 'running' ? 'Running' : 'Stopped'});
-    const img = i => ({k: i.id, name: i.tags[0] || 'Untagged image', size: i.size, cat: i.usedBy.length ? 'used' : 'idle', img: i}), vol = v => ({k: 'v' + v.name, name: v.name, size: v.size, cat: v.usedBy.length ? 'used' : 'idle', vol: v});
+    const d = docker, box = c => ({k: c.id, name: c.name, logo: imageLogo(c.image), size: c.total, cat: c.state === 'running' ? 'live' : 'stopped', box: c, tip: c.state === 'running' ? 'Running' : 'Stopped'});
+    const img = i => ({k: i.id, name: i.tags[0] || 'Untagged image', logo: imageLogo(i.tags[0]), size: i.size, cat: i.usedBy.length ? 'used' : 'idle', img: i}), vol = v => ({k: 'v' + v.name, name: v.name, size: v.size, cat: v.usedBy.length ? 'used' : 'idle', vol: v});
     let nodes, flat, keys, note;
     if (dockTab === 'containers') {
       flat = d.containers.map(box); keys = [['live', 'Running'], ['stopped', 'Stopped']];
@@ -54,7 +54,7 @@ const pages = {
     return stage([h('.crumbs', {}, h('button', {onclick: () => { map.by = 'app'; map.path = []; map.sel = null; go('map'); }}, 'All apps'), h('b', {}, 'Docker')), seg('Show', {containers: 'Containers', images: 'Images', volumes: 'Volumes', cache: 'Build cache'}, dockTab, k => { dockTab = k; dockSel = null; render(); })],
       nodes.some(n => n.size > 0) ? bubbles(few2([...nodes].sort((a, b) => b.size - a.size), dockSel), {key: 'docker' + dockTab, pick, selected: n => n.k === dockSel}) : talk('Nothing here', 'Docker has none on this computer.'), legend(keys),
       panel(sel && h('button.back', {onclick: () => { dockSel = null; render(); }}, icon('left'), 'Back'),
-        !sel && dockCard(d), h('.title', {}, sel && h('h1', {}, sel.name), h('p.soft', {}, sel ? bytes(sel.size) : {containers: 'Containers, largest first. The outer bubble is the project.', images: 'Images are what containers start from. They can be downloaded or built again.', volumes: 'Volumes hold databases and other saved data.', cache: 'Saved build steps'}[dockTab])),
+        !sel && dockCard(d), h('.title', {}, sel && logo(sel.logo, 44), h('', {}, sel && h('h1', {}, sel.name), h('p.soft', {}, sel ? bytes(sel.size) : {containers: 'Containers, largest first. The outer bubble is the project.', images: 'Images are what containers start from. They can be downloaded or built again.', volumes: 'Volumes hold databases and other saved data.', cache: 'Saved build steps'}[dockTab]))),
         !sel ? [listed([...flat].sort((a, b) => b.size - a.size), pick, note, 500), (S.windows || S.mac) && h('p.soft', {}, 'Docker keeps all this in one disk file, which may not shrink right away after you delete.'), h('.row', {}, again, files)]
           : sel.box ? boxPanel(sel.box) : sel.nest ? [listed(sel.all, pick, null, 500), sel.nest[0].box.how && h('p.soft', {}, sel.nest[0].box.how), projectOf(sel.folder) && h('button.wide', {onclick: () => show2(sel.folder)}, 'Open this project')]
           : sel.img ? [used(sel.img.usedBy, 'image'), sel.img.shared > 0 && h('p.soft', {}, bytes(sel.img.shared) + ' is shared with other images'), del([imageJob(sel.img)], sel.img.usedBy.length > 0)]

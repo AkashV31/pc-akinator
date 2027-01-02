@@ -83,4 +83,4 @@ addEventListener('focus', async () => {
   }
 })();
 // Bubble names are measured to fit, so the font has to be there first.
-document.fonts.load('750 14px Round').catch(() => {}).then(load).then(freshen).catch(e => $('main').replaceChildren(talk('PC Akinator could not start', e.message)));
+Promise.allSettled([document.fonts.load('750 14px Round'), readLogos()]).then(load).then(freshen).catch(e => $('main').replaceChildren(talk('PC Akinator could not start', e.message)));

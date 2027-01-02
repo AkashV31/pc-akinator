@@ -19,7 +19,7 @@ internal/
   window            opens the window on Windows, macOS and Linux
   system            everything else that differs between the three systems
   testhome          builds a sample home folder for the tests
-ui/                 the page: scripts in js/, styles and fonts
+ui/                 the page: scripts in js/, styles, fonts and logos
 packaging/          icons and app details for Windows and macOS
 scripts/            building, and opening the real app in automatic tests
 third_party/        a changed copy of go-webview2; CHANGES.md says why

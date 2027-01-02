@@ -100,6 +100,14 @@ main{min-height:0;min-width:0;overflow:hidden;display:flex}
 .bub.holder:hover,.bub.holder.hint{background:color-mix(in srgb,var(--ink) 11%,var(--bg))}
 .cap{font-size:12.5px;line-height:1.2}
 
+/* logos */
+#logos{position:absolute;width:0;height:0;overflow:hidden}
+.logo{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line)}
+.logo svg{width:66%;height:66%;display:block}
+.in .logo{margin:0 auto 3px;box-shadow:none}.in .logo:last-child{margin:auto}
+.nologo{width:28px}
+.names.logos button{grid-template-columns:26px minmax(0,1fr) auto}.logos button>.dot{justify-self:center}
+
 /* colours */
 .looks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
 .look{display:grid;justify-items:center;gap:8px;padding:14px 10px;border-radius:18px;font-weight:700}
@@ -113,6 +121,7 @@ main{min-height:0;min-width:0;overflow:hidden;display:flex}
 .panel{margin:14px 14px 14px 0;border-radius:20px;background:var(--card);border:1px solid var(--line);overflow:auto;padding:20px 18px 22px;display:flex;flex-direction:column;gap:12px}
 .panel>*{flex:none}
 .title p{margin-top:3px}
+.title:has(>.logo){display:flex;gap:12px;align-items:center}
 .back{align-self:flex-start;display:flex;align-items:center;gap:4px;padding:5px 15px 5px 9px;font-weight:700}
 .wide{width:100%;white-space:normal}
 .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:inherit}
@@ -171,7 +180,7 @@ main{min-height:0;min-width:0;overflow:hidden;display:flex}
 .item+.item,.past+.past{border-top:1px solid var(--line)}
 .item>.line{display:grid;grid-template-columns:17px minmax(0,1fr) auto 72px 20px;gap:13px;align-items:center;padding:10px 18px}
 .item>.line:has(.open:hover){background:var(--hover)}
-.open{border:0;background:none;padding:0;border-radius:6px;text-align:left;white-space:normal;min-width:0}
+.open{display:flex;gap:12px;align-items:center;border:0;background:none;padding:0;border-radius:6px;text-align:left;white-space:normal;min-width:0}
 .open:hover{background:none}
 .open b{font-weight:750;overflow-wrap:anywhere}
 .open small,.past small{display:block;font-size:12.5px;color:var(--soft);overflow-wrap:anywhere}

@@ -87,12 +87,12 @@ function bubbles(nodes, opt) {
     const fresh = shownKey !== opt.key && !calm.matches, from = comeFrom || {x: .5, y: .5}, els = [];
     shownKey = opt.key; comeFrom = null;
     const one = (c, i) => {
-      const n = c.n, r = c.r, on = opt.ticked && opt.ticked(n), room = !n.nest && fit(n.name, r, on), text = room || on && !n.nest && fit(n.name, r); // a small bubble has room for its name or the tick
+      const n = c.n, r = c.r, on = opt.ticked && opt.ticked(n), pic = !on && !n.nest && !!n.logo && withLogo(n, r), room = !n.nest && !pic && fit(n.name, r, on ? 17 : 0), text = pic ? pic.text : room || on && !n.nest && fit(n.name, r); // a small bubble has room for its name or the tick
       const el = h('button.bub.' + (n.tone || n.cat || 'none') + (n.nest ? '.holder' : '') + (on ? '.ticked' : '') + (opt.selected && opt.selected(n) ? '.sel' : ''),
         {'data-k': 'b' + n.k, 'data-tip': n.name + ': ' + bytes(n.size) + (n.tip ? '\n' + n.tip : ''), 'aria-label': n.name + ', ' + bytes(n.size) + (on ? ', ticked' : ''), 'aria-pressed': opt.ticked ? String(!!on) : null,
           onclick: () => { comeFrom = {x: c.x / W, y: c.y / H}; opt.pick(n); }},
         n.nest ? h('span.cap', {}, h('b', {}, short(n.name, 24)), r > 150 && ' ', r > 150 && h('span.num', {}, bytes(n.size)))
-          : h('span.in', {}, on && (room || !text) && h('span.mark', {}, '✓'), text && text.lines.map(l => h('b', {}, l)), text && text.num && h('span.num', {}, bytes(n.size))));
+          : h('span.in', {}, pic && logo(n.logo, pic.size), on && (room || !text) && h('span.mark', {}, '✓'), text && text.lines.map(l => h('b', {}, l)), text && text.num && h('span.num', {}, bytes(n.size))));
       Object.assign(el.style, {left: c.x - r + 'px', top: c.y - r + 'px', width: 2 * r + 'px', height: 2 * r + 'px'});
 if (!on && !/easy|care|live|stopped|none|idle/.test(el.className)) { if (n.tone === 'ai' || n.tone === 'dev') el.style.setProperty('--dh', ((i * 11) % 27) - 13); el.style.setProperty('--dl', (-.045 * Math.min(1, r / Math.min(W, H) / .4)).toFixed(3)); } // larger is a little deeper
       if (text) { el.style.fontSize = text.size + 'px'; el.style.setProperty('--n', small(text.size) + 'px'); }
@@ -120,19 +120,32 @@ function wide(s, size) {
   if (!widths.has(s)) { pen.font = '750 100px ' + getComputedStyle(document.body).fontFamily; widths.set(s, pen.measureText(s).width); }
   return widths.get(s) * size / 100 + 1;
 }
+// A logo above the name, where the whole name still fits. A small bubble of an
+// app shows its logo alone, and of anything else its name alone.
+function withLogo(n, r) {
+  if (!drawn.has(n.logo)) return null;
+  const own = appLogo(n.name) === n.logo;
+  for (const part of [.62, .46]) {
+    const size = Math.round(Math.max(18, Math.min(68, r * part))), text = fit(n.name, r, size + 3);
+    if (text && !text.cut && (text.num || own)) return {size, text};
+  }
+  return own ? {size: Math.round(Math.min(44, r * 1.25))} : null;
+}
 // Finds the largest text that fits a round bubble, broken between words. A name
-// that cannot fit is cut, and the smallest bubbles stay empty.
+// that cannot fit is cut, and the smallest bubbles stay empty. above: the height
+// of what is drawn over the text.
 const fits = new Map();
-function fit(name, r, mark) {
-  const key = name + '|' + r.toFixed(1) + !!mark;
+function fit(name, r, above = 0) {
+  const key = name + '|' + r.toFixed(1) + '|' + above;
   if (fits.size > 3000) fits.clear();
-  if (!fits.has(key)) fits.set(key, fitted(name, r, mark));
+  if (!fits.has(key)) fits.set(key, fitted(name, r, above));
   return fits.get(key);
 }
-function fitted(name, r, mark) {
+function fitted(name, r, above) {
   const R = r * .93 - 1, words = name.replace(/([^\s/_-][\s/_-]+)(?=\S)/g, '$1\0').replace(/(\w{3})(\.[a-z]{3,})/gi, '$1\0$2').split('\0');
   const lay = (ws, size, count, num) => {
-    const lh = size * 1.16, nh = num ? small(size) * 1.3 : 0, top = -(count * lh + nh + (mark ? 17 : 0)) / 2 + (mark ? 17 : 0), out = [];
+    const lh = size * 1.16, nh = num ? small(size) * 1.3 : 0, top = -(count * lh + nh + above) / 2 + above, out = [];
+    if (above - top > R) return null;
     const chord = (y0, y1) => { const y = Math.max(Math.abs(y0), Math.abs(y1)) - size * .12; return y >= R ? 0 : 2 * Math.sqrt(R * R - y * y); };
     let w = 0;
     for (let i = 0; i < count && w < ws.length; i++) {
@@ -153,11 +166,11 @@ function fitted(name, r, mark) {
   }
   if (r > 62) for (let max = name.length - 1; max > 6; max--) { // a long file name: cut the middle, keep its start and end
     const cut = name.slice(0, Math.ceil(max * .6)) + '…' + name.slice(-Math.floor(max * .4)), t = lay([cut], 11.5, 1, true);
-    if (t) return t;
+    if (t) return {...t, cut: true};
   }
   let cut = null; // the start of the name, where that says enough; the rest shows when pointed at
   for (let n = 1; n <= 3; n++) {
-    const size = 9.75, out = [], top = -(n * size * 1.16 + (mark ? 17 : 0)) / 2 + (mark ? 17 : 0);
+    const size = 9.75, out = [], top = -(n * size * 1.16 + above) / 2 + above;
     for (let i = 0, w = 0, done = false; i < n && !done; i++) {
       const y = Math.max(Math.abs(top + i * size * 1.16), Math.abs(top + (i + 1) * size * 1.16)) - size * .12, room = y >= R ? 0 : 2 * Math.sqrt(R * R - y * y);
       let line = '', from = w;
@@ -169,7 +182,7 @@ function fitted(name, r, mark) {
       }
       out.push(line.trimEnd());
     }
-    if (out.length === n && out.every(l => l.length > 3) && (!cut || out.join('').length > cut.lines.join('').length + 1)) cut = {lines: out, size, num: false};
+    if (out.length === n && out.every(l => l.length > 3) && (!cut || out.join('').length > cut.lines.join('').length + 1)) cut = {lines: out, size, num: false, cut: true};
   }
   return cut;
 }

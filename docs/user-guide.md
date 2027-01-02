@@ -12,6 +12,8 @@ On a Mac, macOS asks before it lets the app look in the Desktop, Documents and D
 
 The area of a bubble is the space it takes. Very small ones are drawn a little larger, so that you can click them, and show only the start of their name: point at one to see all of it. Many small ones together are grouped, by project or by name. The number in brackets says how many are inside.
 
+Well-known apps show their logo. The smallest bubbles of apps show only the logo. Models, caches and environments show the logo of the app or language they belong to, where there is room for it, and Docker containers that of their image.
+
 - Click a bubble to open it: first the app, then what it stores, then its folders and files.
 - Go back with the path at the top, **Back**, or Esc.
 - The buttons at the top group the bubbles by app, project, type or date added.

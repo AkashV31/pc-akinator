@@ -42,7 +42,7 @@ function row(it, opt = {}) {
   const max = it.parts.length ? it.parts[0].size : 0;
   return h('.item' + (on ? '.on' : ''), {}, h('.line', {},
       it.safety === 'info' ? h('span') : h('input', {type: 'checkbox', 'data-k': 'c' + it.id, checked: chosen.has(it.id), 'aria-label': 'Select ' + name, onchange: e => { e.target.checked ? chosen.add(it.id) : chosen.delete(it.id); bar(); }}),
-      h('button.open', {'data-k': 'o' + it.id, 'aria-expanded': String(on), onclick: () => toggle(it.id)}, h('b', {}, name), sub.length > 0 && h('small', {}, sub.join(' · '))),
+      h('button.open', {'data-k': 'o' + it.id, 'aria-expanded': String(on), onclick: () => toggle(it.id)}, logo(appLogo(it.app), 28) || h('span.nologo'), h('span', {}, h('b', {}, name), sub.length > 0 && h('small', {}, sub.join(' · ')))),
       it.safety === 'careful' ? h('span.tag.warn', {}, 'Check first') : it.safety === 'info' ? h('span.tag', {}, 'View only') : h('span'),
       h('span.num', {}, opt.delta ? '+' + bytes(opt.delta) : bytes(it.size)), h('span.chev', {}, icon('right'))),
     on && h('.more', {},
@@ -61,7 +61,7 @@ const panel = (...kids) => h('aside.panel', {id: 'panel', 'aria-label': 'Details
 function listed(l, pick, note, most = 100) {
   const max = Math.max(...l.map(n => n.size));
   const share = n => { const i = h('i.dot.' + (n.tone || n.cat)); i.style.width = Math.max(1.5, 100 * n.size / max) + '%'; return h('span.share', {}, i); };
-  return h('ul.names', {}, l.slice(0, most).map(n => h('li', {}, h('button', {'data-k': 'l' + n.k, 'aria-current': n.sel ? 'true' : null, onclick: () => pick(n)}, h('i.dot.' + (n.tone || n.cat)), h('span', {}, h('b', {}, n.name), note && note(n) && h('small', {}, note(n))), h('span.num', {}, bytes(n.size)), l.length > 1 && share(n)))));
+  return h('ul.names' + (l.some(n => n.logo) ? '.logos' : ''), {}, l.slice(0, most).map(n => h('li', {}, h('button', {'data-k': 'l' + n.k, 'aria-current': n.sel ? 'true' : null, onclick: () => pick(n)}, logo(n.logo) || h('i.dot.' + (n.tone || n.cat)), h('span', {}, h('b', {}, n.name), note && note(n) && h('small', {}, note(n))), h('span.num', {}, bytes(n.size)), l.length > 1 && share(n)))));
 }
 const show2 = path => { map.by = 'project'; map.path = ['pro:' + path]; map.sel = null; go('map'); };
 function itemPanel(it) {
@@ -83,7 +83,7 @@ function tick(it) { chosen.has(it.id) ? chosen.delete(it.id) : chosen.add(it.id)
 function sharedBy(path) {
   const l = items().filter(i => !i.project && i.usedBy.includes(path)), c = docker ? docker.containers.filter(x => x.folder === path) : [];
   return [l.length > 0 && [h('p.soft', {}, 'Shared models its code mentions'), listed(l.map(i => leaf(i)), n => reach(n.k))],
-    c.length > 0 && [h('p.soft', {}, 'Its Docker containers'), listed(c.map(x => ({k: x.id, name: x.name, size: x.total, cat: x.state === 'running' ? 'live' : 'stopped'})), n => { dockTab = 'containers'; dockSel = n.k; go('docker'); })]];
+    c.length > 0 && [h('p.soft', {}, 'Its Docker containers'), listed(c.map(x => ({k: x.id, name: x.name, logo: imageLogo(x.image), size: x.total, cat: x.state === 'running' ? 'live' : 'stopped'})), n => { dockTab = 'containers'; dockSel = n.k; go('docker'); })]];
 }
 function dockCard(d) {
   const own = d.containers.reduce((s, c) => s + c.own, 0), vol = total(d.volumes.filter(v => v.size > 0));

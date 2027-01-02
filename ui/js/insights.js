@@ -60,7 +60,7 @@ const insight = {
   news() {
     const c = changes(since), choose = seg('Compare with', {0: 'Last scan', 7: 'A week ago', 30: 'A month ago', 9999: 'First scan'}, String(since), k => { since = +k; pickd = null; render(); });
     if (!c) return [talk('Nothing to compare yet', 'This is the first scan. After the next one, everything that was downloaded or grew in between shows up here.')];
-    const mk = tone => x => ({k: x.it.id, name: label(x.it), size: x.size, tone, it: x.it, tip: tone === 'live' ? 'New' : 'Grew'});
+    const mk = tone => x => ({k: x.it.id, name: label(x.it), logo: appLogo(x.it.app), size: x.size, tone, it: x.it, tip: tone === 'live' ? 'New' : 'Grew'});
     const l = [...c.fresh.map(mk('live')), ...c.grown.map(mk('care'))].sort((a, b) => b.size - a.size), sel = l.find(n => n.k === pickd);
     return [l.length ? bubbles(few2(l), {key: 'news' + since, pick: choice, selected: n => n.k === pickd}) : talk('Nothing new', `Nothing was downloaded and nothing grew since ${dates(c.base.time)}.`),
       legend([['live', 'New'], ['care', 'Grew']]),
@@ -108,7 +108,7 @@ const insight = {
     const l = snaps(), pts = l.map((s, i) => ({t: +new Date(s.time), v: s.total, moved: i > 0 && s.roots && l[i - 1].roots && s.roots.join('\n') !== l[i - 1].roots.join('\n')}));
     if (pts.length < 2) return [talk('One scan so far', 'The line starts with your next scan.')];
     // Older versions did not note sizes per app, so start at the first scan that has them.
-    const first = l.slice(0, -1).find(s => s.apps), apps = !first ? [] : by(items(), i => i.app).map(([a, x]) => ({k: a, name: a, size: total(x) - (first.apps[a] || 0), tone: x.some(i => i.ai) ? 'ai' : 'dev'})).filter(a => a.size > 1 << 20).sort((a, b) => b.size - a.size);
+    const first = l.slice(0, -1).find(s => s.apps), apps = !first ? [] : by(items(), i => i.app).map(([a, x]) => ({k: a, name: a, logo: appLogo(a), size: total(x) - (first.apps[a] || 0), tone: x.some(i => i.ai) ? 'ai' : 'dev'})).filter(a => a.size > 1 << 20).sort((a, b) => b.size - a.size);
     const d = pts.at(-1).v - pts[0].v;
     return [chart(pts), h('.legend', {}, `Everything PC Akinator found at each scan${linuxDocker() ? ', without Docker' : ''}. Point at the line for a date.`),
       [head(bytes(pts.at(-1).v), d ? `${bytes(Math.abs(d))} ${d > 0 ? 'more' : 'less'} than on ${dates(pts[0].t)}` : `The same as on ${dates(pts[0].t)}`),

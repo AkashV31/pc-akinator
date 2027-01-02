@@ -46,6 +46,8 @@ Pick the safety level with care. `SafeEasy` means that a tool brings it back on 
 
 Package caches and model folders are in `caches.go` and `models.go`.
 
+A logo is optional. Add it to `ui/logos/logos.svg` as a `<symbol id="logo-mytool">` that holds only shapes, and its app's name to `LOGOS` in `ui/js/logos.js`. Use a drawing that its license lets you share, and note where it came from in `ui/logos/LICENSE.txt`.
+
 ## Make a release
 
 1. Change the version in `cmd/pc-akinator/main.go` and `packaging/windows/winres.json`, and delete `cmd/pc-akinator/rsrc_windows_amd64.syso`. `scripts/build.sh` makes it again.
